@@ -1,0 +1,44 @@
+name: Compiler l'APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 1 1 *'
+
+permissions:
+  contents: write
+
+jobs:
+  compiler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extraire le projet
+        run: |
+          unzip -q Recettes.zip -d projet
+          echo "=== Arborescence ==="
+          find projet -maxdepth 3 -not -path '*/.git/*' | sort
+          echo "=== build.yml du ZIP ==="
+
+      - name: Afficher la recette de compilation
+        run: |
+          if [ -f projet/.github/workflows/build.yml ]; then
+            cat projet/.github/workflows/build.yml
+          else
+            echo "build.yml introuvable"
+            find projet -name 'build.yml' -o -name '*.gradle' | sort
+          fi
+
+      - name: Publier les fichiers extraits
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add Recettes.zip projet
+          git commit -m "Extraction du projet" || true
+          git push origin HEAD:extrait || true
+
+      - name: Fin de l'essai
+        run: exit 1
