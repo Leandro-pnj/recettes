@@ -1,0 +1,6 @@
+build/
+.gradle/
+local.properties
+signing/recettes.jks
+app/src/main/res/mipmap-*/
+Recettes.apk
