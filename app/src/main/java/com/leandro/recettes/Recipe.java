@@ -13,6 +13,7 @@ public class Recipe {
     public String creator = "";
     public String photo = "";
     public String link = "";
+    public String note = "";
     public boolean openDirect = false;
     public boolean favorite = false;
     public long created = System.currentTimeMillis();
@@ -26,6 +27,7 @@ public class Recipe {
         o.put("creator", creator);
         o.put("photo", photo);
         o.put("link", link);
+        o.put("note", note);
         o.put("openDirect", openDirect);
         o.put("favorite", favorite);
         o.put("created", created);
@@ -41,6 +43,7 @@ public class Recipe {
         r.creator = o.optString("creator", "");
         r.photo = o.optString("photo", "");
         r.link = o.optString("link", "");
+        r.note = o.optString("note", "");
         r.openDirect = o.optBoolean("openDirect", false);
         r.favorite = o.optBoolean("favorite", false);
         r.created = o.optLong("created", r.created);

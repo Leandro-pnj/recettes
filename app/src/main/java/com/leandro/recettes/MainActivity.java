@@ -404,6 +404,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         copy.creator = source.creator;
         copy.photo = source.photo;
         copy.link = source.link;
+        copy.note = source.note;
         copy.openDirect = source.openDirect;
         copy.favorite = source.favorite;
         copy.ingredients.addAll(source.ingredients);
@@ -428,9 +429,19 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 .show();
     }
 
+    private static String recipeSummary(Recipe r) {
+        int ingredients = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            if (!r.ingredients.get(i).endsWith(":")) ingredients++;
+        }
+        return ingredients + (ingredients > 1 ? " ingrédients" : " ingrédient")
+                + "  ·  " + r.steps.size() + (r.steps.size() > 1 ? " étapes" : " étape");
+    }
+
     private static final class Tile extends LinearLayout {
         final PhotoView photo;
         final TextView title;
+        final TextView summary;
         String id = "";
 
         Tile(Context c) {
@@ -446,6 +457,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             LayoutParams p = new LayoutParams(Ui.MATCH, Ui.WRAP);
             p.topMargin = Ui.dp(c, 10);
             addView(title, p);
+            summary = Ui.text(c, "", 13, Ui.GREY);
+            summary.setGravity(Gravity.CENTER_HORIZONTAL);
+            summary.setSingleLine(true);
+            summary.setEllipsize(TextUtils.TruncateAt.END);
+            summary.setIncludeFontPadding(false);
+            LayoutParams s = new LayoutParams(Ui.MATCH, Ui.WRAP);
+            s.topMargin = Ui.dp(c, 3);
+            addView(summary, s);
         }
     }
 
@@ -468,6 +487,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             tile.id = r.id;
             tile.setAlpha(1f);
             tile.title.setText(r.favorite ? "\u2605 " + r.title : r.title);
+            tile.summary.setText(recipeSummary(r));
             tile.photo.set(Images.cachedThumb(r));
             tile.photo.setTag(r);
             if (tile.photo.bitmap == null) {

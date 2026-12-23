@@ -1,10 +1,13 @@
 package com.leandro.recettes;
 
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.os.CountDownTimer;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -17,6 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.HashSet;
 
@@ -40,6 +44,10 @@ final class RecipeView extends LinearLayout {
     private final LinearLayout navigation;
     private final Button previous;
     private final Button next;
+    private final TextView timerLabel;
+    private CountDownTimer timer;
+    private int timerPage = -1;
+    private String timerText = "";
     int page;
     boolean showAll;
     HashSet<Integer> checked = new HashSet<Integer>();
@@ -82,6 +90,7 @@ final class RecipeView extends LinearLayout {
         mode = Ui.link(c, "Tout voir");
         mode.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
+                cancelTimer();
                 showAll = !showAll;
                 render();
             }
@@ -102,6 +111,14 @@ final class RecipeView extends LinearLayout {
 
         indicator = Ui.text(c, "", 17, Ui.GREY);
         indicator.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerLabel = Ui.link(c, "Minuteur");
+        timerLabel.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerLabel.setTextColor(Ui.GREY);
+        timerLabel.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                chooseTimer();
+            }
+        });
         holder = new FrameLayout(c);
 
         navigation = Ui.row(c);
@@ -128,6 +145,7 @@ final class RecipeView extends LinearLayout {
         int side = Ui.dp(c, 20);
         LinearLayout steps = Ui.column(c);
         steps.addView(indicator, Ui.lp(c, Ui.MATCH, Ui.WRAP, 10));
+        steps.addView(timerLabel, Ui.lp(c, Ui.MATCH, Ui.WRAP, 4));
         steps.addView(holder, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         steps.addView(navigation, Ui.lp(c, Ui.MATCH, Ui.WRAP, 8));
 
@@ -189,6 +207,112 @@ final class RecipeView extends LinearLayout {
         }
     }
 
+    private float sp(float base) {
+        int level = getContext().getSharedPreferences("accueil", Context.MODE_PRIVATE).getInt("texte", 1);
+        float scale = level == 0 ? 0.85f : (level == 2 ? 1.25f : 1f);
+        return base * scale;
+    }
+
+    private void addExtras(LinearLayout content) {
+        addCopyIngredients(content);
+        addNote(content);
+    }
+
+    private void addCopyIngredients(LinearLayout content) {
+        if (recipe.ingredients.isEmpty()) return;
+        TextView copy = Ui.link(getContext(), "Copier la liste des ingrédients");
+        copy.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                copyIngredients();
+            }
+        });
+        content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+    }
+
+    private void copyIngredients() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) text.append(s).append("\n");
+            else text.append("- ").append(s).append("\n");
+        }
+        Ui.copy(getContext(), text.toString().trim());
+        Toast.makeText(getContext(), "Ingrédients copiés", Toast.LENGTH_SHORT).show();
+    }
+
+    private void addNote(LinearLayout content) {
+        if (recipe.note.length() == 0) return;
+        content.addView(heading("Note"));
+        TextView t = Ui.text(getContext(), recipe.note, sp(20), Ui.INK);
+        t.setPadding(0, Ui.dp(getContext(), 4), 0, Ui.dp(getContext(), 8));
+        content.addView(t);
+    }
+
+    private void chooseTimer() {
+        if (showAll || page <= 0) return;
+        final int[] minutes = {1, 3, 5, 10, 15, 30};
+        CharSequence[] choices = new CharSequence[minutes.length];
+        for (int i = 0; i < minutes.length; i++) {
+            choices[i] = minutes[i] + (minutes[i] > 1 ? " minutes" : " minute");
+        }
+        new AlertDialog.Builder(getContext())
+                .setTitle("Minuteur de l'étape")
+                .setItems(choices, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        startTimer(minutes[which]);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void startTimer(int minutes) {
+        cancelTimer();
+        final int forPage = page;
+        timerPage = forPage;
+        final long total = minutes * 60L * 1000L;
+        timerText = "Minuteur : " + clock(total);
+        timerLabel.setText(timerText);
+        timer = new CountDownTimer(total, 1000) {
+            @Override
+            public void onTick(long left) {
+                timerText = "Minuteur : " + clock(left);
+                if (timerPage == forPage) timerLabel.setText(timerText);
+            }
+
+            @Override
+            public void onFinish() {
+                timer = null;
+                timerPage = -1;
+                timerText = "";
+                if (getWindowToken() == null) return;
+                if (!showAll && page == forPage) timerLabel.setText("C'est prêt !");
+                new AlertDialog.Builder(getContext())
+                        .setTitle("Minuteur terminé")
+                        .setMessage("Le temps de l'étape est écoulé.")
+                        .setPositiveButton("OK", null)
+                        .show();
+            }
+        }.start();
+    }
+
+    private void cancelTimer() {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+        timerPage = -1;
+        timerText = "";
+        if (timerLabel != null) timerLabel.setText("Minuteur");
+    }
+
+    private static String clock(long ms) {
+        long total = (ms + 999) / 1000;
+        long m = total / 60;
+        long s = total % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
     void restore(int page, boolean showAll, HashSet<Integer> checked) {
         this.page = page;
         this.showAll = showAll;
@@ -199,6 +323,7 @@ final class RecipeView extends LinearLayout {
     private void go(int delta) {
         int wanted = Math.max(0, Math.min(recipe.steps.size(), page + delta));
         if (wanted == page) return;
+        cancelTimer();
         page = wanted;
         render();
         View v = holder.getChildAt(0);
@@ -217,15 +342,24 @@ final class RecipeView extends LinearLayout {
         LinearLayout content = Ui.column(c);
         content.setPadding(Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
 
+        boolean stepPage = !showAll && page > 0;
+        if (stepPage) {
+            timerLabel.setVisibility(VISIBLE);
+            timerLabel.setText(timerPage == page && timerText.length() > 0 ? timerText : "Minuteur");
+        } else {
+            timerLabel.setVisibility(GONE);
+        }
+
         if (showAll) {
             mode.setText("Étape par étape");
             indicator.setText("Toute la recette");
             navigation.setVisibility(GONE);
             content.addView(heading("Ingrédients"));
             addIngredients(content);
+            addExtras(content);
             content.addView(heading("Étapes"));
             for (int i = 0; i < recipe.steps.size(); i++) {
-                TextView t = Ui.text(c, (i + 1) + ".  " + recipe.steps.get(i), 21, Ui.INK);
+                TextView t = Ui.text(c, (i + 1) + ".  " + recipe.steps.get(i), sp(21), Ui.INK);
                 t.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
                 content.addView(t);
             }
@@ -236,10 +370,11 @@ final class RecipeView extends LinearLayout {
             if (page == 0) {
                 indicator.setText("Ingrédients");
                 addIngredients(content);
+                addExtras(content);
             } else {
                 indicator.setText("Étape " + page + "/" + total);
                 String step = recipe.steps.get(page - 1);
-                TextView t = Ui.text(c, step, step.length() > 180 ? 26 : 32, Ui.INK);
+                TextView t = Ui.text(c, step, sp(step.length() > 180 ? 26 : 32), Ui.INK);
                 t.setGravity(Gravity.CENTER);
                 t.setLineSpacing(Ui.dp(c, 6), 1f);
                 content.setGravity(Gravity.CENTER);
@@ -254,7 +389,7 @@ final class RecipeView extends LinearLayout {
     }
 
     private TextView heading(String s) {
-        TextView t = Ui.text(getContext(), s, 19, Ui.GREY);
+        TextView t = Ui.text(getContext(), s, sp(19), Ui.GREY);
         t.setPadding(0, Ui.dp(getContext(), 14), 0, Ui.dp(getContext(), 6));
         return t;
     }
@@ -262,12 +397,12 @@ final class RecipeView extends LinearLayout {
     private void addIngredients(LinearLayout content) {
         Context c = getContext();
         if (recipe.ingredients.isEmpty()) {
-            content.addView(Ui.text(c, "Aucun ingrédient noté.", 20, Ui.GREY));
+            content.addView(Ui.text(c, "Aucun ingrédient noté.", sp(20), Ui.GREY));
         }
         for (int i = 0; i < recipe.ingredients.size(); i++) {
             String s = recipe.ingredients.get(i);
             if (s.endsWith(":")) {
-                TextView h = Ui.text(c, s, 20, Ui.INK);
+                TextView h = Ui.text(c, s, sp(20), Ui.INK);
                 h.setTypeface(Typeface.DEFAULT_BOLD);
                 h.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 4));
                 content.addView(h);
@@ -276,7 +411,7 @@ final class RecipeView extends LinearLayout {
             final int index = i;
             final CheckBox box = new CheckBox(c);
             box.setText(s);
-            box.setTextSize(22);
+            box.setTextSize(sp(22));
             box.setMinHeight(Ui.dp(c, 52));
             box.setPadding(box.getPaddingLeft() + Ui.dp(c, 8), Ui.dp(c, 8), 0, Ui.dp(c, 8));
             box.setChecked(checked.contains(index));
@@ -297,6 +432,12 @@ final class RecipeView extends LinearLayout {
         box.setTextColor(on ? Ui.GREY : Ui.INK);
         box.setPaintFlags(on ? box.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
                 : box.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelTimer();
+        super.onDetachedFromWindow();
     }
 
     // Glissement du doigt : gauche = suivant, droite = precedent.

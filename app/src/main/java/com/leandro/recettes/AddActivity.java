@@ -1,0 +1,278 @@
+package com.leandro.recettes;
+
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+public class AddActivity extends Screen {
+    private static final int EDIT = 1;
+    private static final int CHOICE = 0, LINK = 1, TEXT = 2;
+
+    private int mode = CHOICE;
+    private int request;
+    private Recipe fromTikTok;
+    private EditText input;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state != null) {
+            mode = state.getInt("mode");
+            String saved = state.getString("tiktok");
+            if (saved != null) fromTikTok = Recipe.fromString(saved);
+        }
+        show(mode);
+        if (state != null && input != null) input.setText(state.getString("input"));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("mode", mode);
+        if (fromTikTok != null) out.putString("tiktok", fromTikTok.asString());
+        if (input != null) out.putString("input", input.getText().toString());
+    }
+
+    @Override
+    public void onBackPressed() {
+        request++;
+        if (mode == CHOICE) {
+            finish();
+        } else {
+            fromTikTok = null;
+            show(CHOICE);
+        }
+    }
+
+    private Button big(String label, View.OnClickListener click) {
+        Button b = Ui.button(this, label, false);
+        b.setMinHeight(Ui.dp(this, 76));
+        b.setTextSize(21);
+        b.setOnClickListener(click);
+        content.addView(b, Ui.lp(this, Ui.MATCH, Ui.WRAP, 18));
+        return b;
+    }
+
+    private void show(int wanted) {
+        mode = wanted;
+        input = null;
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (mode == LINK) showLink();
+        else if (mode == TEXT) showText();
+        else showChoice();
+    }
+
+    private void showChoice() {
+        build("Ajouter une recette");
+        big("Depuis TikTok", new View.OnClickListener() {
+            public void onClick(View v) {
+                show(LINK);
+            }
+        });
+        big("Coller un texte", new View.OnClickListener() {
+            public void onClick(View v) {
+                fromTikTok = null;
+                show(TEXT);
+            }
+        });
+        big("Écrire à la main", new View.OnClickListener() {
+            public void onClick(View v) {
+                openEdit(new Recipe(), "");
+            }
+        });
+        TextView backup = Ui.link(this, "Sauvegarde de mes recettes");
+        backup.setTextColor(Ui.GREY);
+        backup.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(AddActivity.this, BackupActivity.class));
+            }
+        });
+        content.addView(backup, Ui.lp(this, Ui.MATCH, Ui.WRAP, 40));
+        TextView textSize = Ui.link(this, "Taille du texte des recettes");
+        textSize.setTextColor(Ui.GREY);
+        textSize.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseTextSize();
+            }
+        });
+        content.addView(textSize, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void chooseTextSize() {
+        final SharedPreferences prefs = getSharedPreferences("accueil", MODE_PRIVATE);
+        int current = prefs.getInt("texte", 1);
+        CharSequence[] labels = {"Petit", "Normal", "Grand"};
+        new AlertDialog.Builder(this)
+                .setTitle("Taille du texte des recettes")
+                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        prefs.edit().putInt("texte", which).apply();
+                        d.dismiss();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private Button paste(final boolean append) {
+        Button b = Ui.button(this, "Coller", false);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String s = Ui.clipboard(AddActivity.this);
+                if (s.length() == 0) Ui.message(AddActivity.this, "Rien à coller", "Copiez d'abord le lien ou le texte.");
+                else if (append && input.getText().length() > 0) input.append("\n" + s);
+                else input.setText(s);
+            }
+        });
+        return b;
+    }
+
+    private void showLink() {
+        build("Depuis TikTok");
+        content.addView(Ui.text(this, "Collez le lien de la vidéo.", 18, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        input = Ui.field(this, "https://vm.tiktok.com/...", false);
+        content.addView(input, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        content.addView(paste(false), Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        final Button go = Ui.button(this, "Importer", true);
+        content.addView(go, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        final ProgressBar wait = new ProgressBar(this);
+        wait.setVisibility(View.GONE);
+        content.addView(wait, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
+        final TextView status = Ui.text(this, "", 17, Ui.GREY);
+        status.setGravity(Gravity.CENTER);
+        content.addView(status, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                final String link = TikTok.extractLink(input.getText().toString());
+                if (link == null) {
+                    Ui.message(AddActivity.this, "Lien non reconnu",
+                            "Dans TikTok : Partager, puis Copier le lien. Ensuite touchez Coller ici.");
+                    return;
+                }
+                go.setEnabled(false);
+                wait.setVisibility(View.VISIBLE);
+                status.setText("Récupération en cours...");
+                final int mine = ++request;
+                new Thread() {
+                    @Override
+                    public void run() {
+                        TikTok.Video found;
+                        String picture = "";
+                        try {
+                            found = TikTok.fetch(getApplicationContext(), link);
+                            picture = TikTok.downloadImage(getApplicationContext(), found.image);
+                        } catch (Throwable t) {
+                            found = new TikTok.Video();
+                            found.link = link;
+                            found.error = String.valueOf(t.getMessage());
+                        }
+                        final TikTok.Video video = found;
+                        final String photo = picture;
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                if (mine != request || isFinishing()) return;
+                                go.setEnabled(true);
+                                wait.setVisibility(View.GONE);
+                                status.setText("");
+                                imported(video, photo);
+                            }
+                        });
+                    }
+                }.start();
+            }
+        });
+    }
+
+    private void imported(TikTok.Video video, String photo) {
+        final Recipe r = new Recipe();
+        r.link = video.link;
+        r.creator = video.creator;
+        r.photo = photo;
+        final boolean complete;
+        if (video.ok) {
+            RecipeParser.Result p = RecipeParser.parse(video.caption);
+            r.title = p.title.length() > 0 ? p.title
+                    : (r.creator.length() > 0 ? "Recette de " + r.creator : "Recette TikTok");
+            r.ingredients.addAll(p.ingredients);
+            r.steps.addAll(p.steps);
+            complete = p.found;
+        } else {
+            complete = false;
+        }
+        if (complete) {
+            openEdit(r, photo.length() == 0 ? "La photo n'a pas pu être récupérée : vous pouvez en choisir une." : "");
+            return;
+        }
+        String title = video.ok ? "Pas de recette dans la légende" : "Récupération impossible";
+        String message = video.ok
+                ? "La légende de cette vidéo ne contient pas la recette. Vous pouvez coller le texte (par exemple un commentaire du créateur) ou la remplir à la main. La photo et le lien sont gardés."
+                : "TikTok n'a pas répondu. Vérifiez le Wi-Fi ainsi que la date et l'heure de la tablette. Vous pouvez aussi coller le texte ou remplir à la main : le lien est gardé.\n\n(" + video.error + ")";
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Coller le texte", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        fromTikTok = r;
+                        show(TEXT);
+                    }
+                })
+                .setNegativeButton("Remplir à la main", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        openEdit(r, "Complétez la recette ci-dessous.");
+                    }
+                })
+                .setNeutralButton("Annuler", null)
+                .show();
+    }
+
+    private void showText() {
+        build("Coller un texte");
+        content.addView(Ui.text(this, "Collez le message avec les ingrédients et les étapes.", 18, Ui.GREY),
+                Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        content.addView(paste(true), Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        final Button go = Ui.button(this, "Créer la recette", true);
+        content.addView(go, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        input = Ui.field(this, "Votre texte ici", true);
+        input.setMinLines(10);
+        content.addView(input, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String text = input.getText().toString();
+                if (text.trim().length() == 0) {
+                    Ui.message(AddActivity.this, "Texte vide", "Collez d'abord le texte de la recette.");
+                    return;
+                }
+                RecipeParser.Result p = RecipeParser.parse(text);
+                Recipe r = fromTikTok == null ? new Recipe() : Recipe.fromString(fromTikTok.asString());
+                if (p.title.length() > 0) r.title = p.title;
+                r.ingredients.clear();
+                r.ingredients.addAll(p.ingredients);
+                r.steps.clear();
+                r.steps.addAll(p.steps);
+                openEdit(r, p.found ? "" : "Je n'ai pas bien reconnu la recette dans ce texte : vérifiez tout.");
+            }
+        });
+    }
+
+    private void openEdit(Recipe r, String message) {
+        startActivityForResult(new Intent(this, EditActivity.class)
+                .putExtra("draft", r.asString())
+                .putExtra("message", message), EDIT);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code == EDIT && result == RESULT_OK) finish();
+    }
+}
