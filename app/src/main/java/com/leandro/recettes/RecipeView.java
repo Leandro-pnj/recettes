@@ -285,7 +285,7 @@ final class RecipeView extends LinearLayout {
                 timer = null;
                 timerPage = -1;
                 timerText = "";
-                if (getWindowToken() == null) return;
+                if (getWindowToken() == null || getWindowVisibility() != View.VISIBLE) return;
                 if (!showAll && page == forPage) timerLabel.setText("C'est prêt !");
                 new AlertDialog.Builder(getContext())
                         .setTitle("Minuteur terminé")
