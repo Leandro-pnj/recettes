@@ -96,6 +96,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(rename, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView copy = Ui.link(this, "Copier une sauvegarde");
+        copy.setTextColor(Ui.GREY);
+        copy.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCopy();
+            }
+        });
+        content.addView(copy, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView deleteAll = Ui.link(this, "Supprimer toutes les sauvegardes");
         deleteAll.setTextColor(Ui.GREY);
         deleteAll.setOnClickListener(new View.OnClickListener() {
@@ -496,6 +504,50 @@ public class BackupActivity extends Screen {
                 }
             }
         });
+    }
+
+    private void chooseCopy() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Copier quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        copyBackup(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void copyBackup(File file) {
+        try {
+            String name = file.getName();
+            String base = name.toLowerCase(Locale.US).endsWith(".zip")
+                    ? name.substring(0, name.length() - 4) : name;
+            File target = new File(downloads(), base + "-copie.zip");
+            int n = 2;
+            while (target.exists()) {
+                target = new File(downloads(), base + "-copie" + n + ".zip");
+                n++;
+            }
+            InputStream in = new FileInputStream(file);
+            OutputStream out = new FileOutputStream(target);
+            try {
+                Io.copy(in, out, 30L * 1024 * 1024);
+            } finally {
+                out.close();
+                in.close();
+            }
+            MediaScannerConnection.scanFile(this, new String[]{target.getAbsolutePath()}, null, null);
+            status.setText("Sauvegarde copiée : " + target.getName());
+            updateSummary();
+        } catch (Exception e) {
+            status.setText("Copie impossible : " + e.getMessage());
+        }
     }
 
     private void confirmDeleteAll() {

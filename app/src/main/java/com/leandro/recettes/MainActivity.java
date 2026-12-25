@@ -129,6 +129,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         LinearLayout searchRow = Ui.row(this);
         search = Ui.field(this, "Rechercher une recette", false);
         search.setSingleLine(true);
+        search.setText(getSharedPreferences(PREFS, MODE_PRIVATE).getString("recherche", ""));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -137,6 +138,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
 
             public void afterTextChanged(Editable s) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("recherche", s.toString()).apply();
                 applyFilter();
             }
         });

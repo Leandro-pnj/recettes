@@ -55,6 +55,7 @@ final class RecipeView extends LinearLayout {
     private final Button next;
     private final TextView timerLabel;
     private TextView timerPause;
+    private TextView timerMore;
     private TextView clearChecked;
     private TextView checkAll;
     private TextView remainingLabel;
@@ -152,6 +153,15 @@ final class RecipeView extends LinearLayout {
                 toggleTimerPause();
             }
         });
+        timerMore = Ui.link(c, "+ 1 minute");
+        timerMore.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerMore.setTextColor(Ui.GREY);
+        timerMore.setVisibility(GONE);
+        timerMore.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                addOneMinute();
+            }
+        });
         holder = new FrameLayout(c);
 
         navigation = Ui.row(c);
@@ -179,7 +189,10 @@ final class RecipeView extends LinearLayout {
         LinearLayout steps = Ui.column(c);
         steps.addView(indicator, Ui.lp(c, Ui.MATCH, Ui.WRAP, 10));
         steps.addView(timerLabel, Ui.lp(c, Ui.MATCH, Ui.WRAP, 4));
-        steps.addView(timerPause, Ui.lp(c, Ui.MATCH, Ui.WRAP, 2));
+        LinearLayout timerTools = Ui.row(c);
+        timerTools.addView(timerPause, Ui.weight(c, 0));
+        timerTools.addView(timerMore, Ui.weight(c, 0));
+        steps.addView(timerTools, Ui.lp(c, Ui.MATCH, Ui.WRAP, 2));
         steps.addView(holder, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         steps.addView(navigation, Ui.lp(c, Ui.MATCH, Ui.WRAP, 8));
 
@@ -471,6 +484,13 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView shareNote = Ui.link(getContext(), "Partager la note");
+        shareNote.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                shareText(recipe.title + "\n\n" + recipe.note, "Partager la note");
+            }
+        });
+        content.addView(shareNote, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
     }
 
     private String stepsText() {
@@ -584,6 +604,7 @@ final class RecipeView extends LinearLayout {
             timerPause.setVisibility(VISIBLE);
             timerPause.setText("Pause");
         }
+        if (timerMore != null) timerMore.setVisibility(VISIBLE);
         startCountdown();
     }
 
@@ -617,6 +638,7 @@ final class RecipeView extends LinearLayout {
                 timerPaused = false;
                 timerText = "";
                 if (timerPause != null) timerPause.setVisibility(GONE);
+                if (timerMore != null) timerMore.setVisibility(GONE);
                 if (getWindowToken() == null || getWindowVisibility() != View.VISIBLE) return;
                 if (!showAll && page == forPage) timerLabel.setText("C'est prêt !");
                 new AlertDialog.Builder(getContext())
@@ -648,6 +670,23 @@ final class RecipeView extends LinearLayout {
         }
     }
 
+    private void addOneMinute() {
+        if (timerPage != page || timerRemaining <= 0) return;
+        timerRemaining += 60L * 1000L;
+        if (!timerPaused) {
+            if (timer != null) {
+                timer.cancel();
+                timer = null;
+            }
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+            startCountdown();
+        } else {
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+        }
+    }
+
     private void cancelTimer() {
         if (timer != null) {
             timer.cancel();
@@ -659,6 +698,7 @@ final class RecipeView extends LinearLayout {
         timerText = "";
         if (timerLabel != null) timerLabel.setText("Minuteur");
         if (timerPause != null) timerPause.setVisibility(GONE);
+        if (timerMore != null) timerMore.setVisibility(GONE);
     }
 
     private static String clock(long ms) {
@@ -707,9 +747,13 @@ final class RecipeView extends LinearLayout {
                 timerPause.setVisibility(active ? VISIBLE : GONE);
                 timerPause.setText(timerPaused ? "Reprendre" : "Pause");
             }
+            if (timerMore != null) {
+                timerMore.setVisibility(active ? VISIBLE : GONE);
+            }
         } else {
             timerLabel.setVisibility(GONE);
             if (timerPause != null) timerPause.setVisibility(GONE);
+            if (timerMore != null) timerMore.setVisibility(GONE);
         }
 
         if (showAll) {

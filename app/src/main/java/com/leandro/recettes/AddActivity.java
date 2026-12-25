@@ -128,6 +128,33 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(columns, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetDisplay = Ui.link(this, "Réinitialiser les réglages d'affichage");
+        resetDisplay.setTextColor(Ui.GREY);
+        resetDisplay.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetDisplay(screen, columns);
+            }
+        });
+        content.addView(resetDisplay, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetDisplay(final TextView screen, final TextView columns) {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les réglages d'affichage ?")
+                .setMessage("La taille du texte revient à Normal, l'écran allumé à oui et la grille à 2 colonnes en portrait.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("accueil", MODE_PRIVATE).edit()
+                                .putInt("texte", 1)
+                                .putBoolean("ecran", true)
+                                .putBoolean("colonnes3", false)
+                                .apply();
+                        screen.setText(screenText());
+                        columns.setText(columnsText());
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private String columnsText() {
