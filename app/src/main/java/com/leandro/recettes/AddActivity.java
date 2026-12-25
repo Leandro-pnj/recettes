@@ -118,6 +118,21 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(screen, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        final TextView columns = Ui.link(this, columnsText());
+        columns.setTextColor(Ui.GREY);
+        columns.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean value = !getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("colonnes3", false);
+                getSharedPreferences("accueil", MODE_PRIVATE).edit().putBoolean("colonnes3", value).apply();
+                columns.setText(columnsText());
+            }
+        });
+        content.addView(columns, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private String columnsText() {
+        boolean three = getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("colonnes3", false);
+        return "Colonnes en portrait : " + (three ? "3" : "2");
     }
 
     private String screenText() {

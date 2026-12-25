@@ -56,6 +56,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView favoritesLabel;
     private TextView countLabel;
     private TextView categoryFilterLabel;
+    private TextView clearFiltersLabel;
     private String categoryFilter = "";
     private int sortMode;
     private boolean favoritesOnly;
@@ -178,6 +179,17 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         LinearLayout statusRow = Ui.row(this);
         countLabel = Ui.text(this, "", 15, Ui.GREY);
         statusRow.addView(countLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        clearFiltersLabel = Ui.link(this, "Effacer");
+        clearFiltersLabel.setTextSize(15);
+        clearFiltersLabel.setTextColor(Ui.GREY);
+        clearFiltersLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        clearFiltersLabel.setVisibility(View.GONE);
+        clearFiltersLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                clearFilters();
+            }
+        });
+        statusRow.addView(clearFiltersLabel);
         categoryFilterLabel = Ui.link(this, categoryFilterText());
         categoryFilterLabel.setTextSize(15);
         categoryFilterLabel.setTextColor(Ui.GREY);
@@ -201,6 +213,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     @Override
     protected void onResume() {
         super.onResume();
+        int cols = columns();
+        if (grid != null && grid.getNumColumns() != cols) grid.setNumColumns(cols);
         reload();
     }
 
@@ -225,6 +239,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private String categoryFilterText() {
         return "Catégorie : " + (categoryFilter.length() > 0 ? categoryFilter : "toutes");
+    }
+
+    private void clearFilters() {
+        if (search != null) search.setText("");
+        favoritesOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", false).apply();
+        if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
+        categoryFilter = "";
+        if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
+        applyFilter();
     }
 
     private void cycleCategoryFilter() {
@@ -289,6 +313,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         adapter.notifyDataSetChanged();
         int count = shown.size();
         if (countLabel != null) countLabel.setText(count + (count > 1 ? " recettes" : " recette"));
+        boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
+                || favoritesOnly || categoryFilter.length() > 0;
+        if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
             empty.setText("Touchez + pour ajouter une recette");
             empty.setVisibility(View.VISIBLE);
@@ -356,7 +383,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private int columns() {
-        return landscape() ? 3 : 2;
+        if (landscape()) return 3;
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("colonnes3", false) ? 3 : 2;
     }
 
     @Override

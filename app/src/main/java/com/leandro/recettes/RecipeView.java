@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.CountDownTimer;
+import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -55,6 +56,10 @@ final class RecipeView extends LinearLayout {
     private final TextView timerLabel;
     private TextView clearChecked;
     private TextView checkAll;
+    private TextView remainingLabel;
+    private TextView copyRemaining;
+    private TextToSpeech tts;
+    private boolean ttsReady;
     private CountDownTimer timer;
     private int timerPage = -1;
     private String timerText = "";
@@ -101,6 +106,7 @@ final class RecipeView extends LinearLayout {
         mode.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
                 cancelTimer();
+                stopSpeaking();
                 showAll = !showAll;
                 render();
             }
@@ -327,6 +333,7 @@ final class RecipeView extends LinearLayout {
     }
 
     private void addCopyIngredients(LinearLayout content) {
+        copyRemaining = null;
         if (recipe.ingredients.isEmpty()) return;
         TextView copy = Ui.link(getContext(), "Copier la liste des ingrédients");
         copy.setOnClickListener(new OnClickListener() {
@@ -342,6 +349,31 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(share, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        copyRemaining = Ui.link(getContext(), "Copier les ingrédients restants");
+        copyRemaining.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                String text = remainingIngredientsText();
+                if (text.length() == 0) {
+                    Toast.makeText(getContext(), "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+                } else {
+                    Ui.copy(getContext(), text);
+                    Toast.makeText(getContext(), "Ingrédients restants copiés", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        content.addView(copyRemaining, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        copyRemaining.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+    }
+
+    private String remainingIngredientsText() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (checked.contains(i)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        return text.toString().trim();
     }
 
     private String ingredientsText() {
@@ -436,6 +468,32 @@ final class RecipeView extends LinearLayout {
         } catch (ActivityNotFoundException e) {
             Ui.message(getContext(), "Partage impossible", "Aucune application ne peut partager ce texte.");
         }
+    }
+
+    private void toggleSpeak(final String text, String label) {
+        if (tts == null) {
+            tts = new TextToSpeech(getContext(), new TextToSpeech.OnInitListener() {
+                public void onInit(int status) {
+                    if (tts == null) return;
+                    if (status == TextToSpeech.SUCCESS) {
+                        ttsReady = true;
+                        tts.setLanguage(Locale.FRENCH);
+                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+                    } else {
+                        Ui.message(getContext(), "Lecture impossible",
+                                "La synthèse vocale n'est pas disponible sur cette tablette.");
+                    }
+                }
+            });
+            return;
+        }
+        if (!ttsReady) return;
+        if (tts.isSpeaking()) tts.stop();
+        else tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+    }
+
+    private void stopSpeaking() {
+        if (tts != null && ttsReady && tts.isSpeaking()) tts.stop();
     }
 
     private void chooseTimer() {
@@ -545,6 +603,7 @@ final class RecipeView extends LinearLayout {
         int wanted = Math.max(0, Math.min(recipe.steps.size(), page + delta));
         if (wanted == page) return;
         cancelTimer();
+        stopSpeaking();
         page = wanted;
         render();
         View v = holder.getChildAt(0);
@@ -617,6 +676,13 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(share);
+                TextView speak = Ui.link(c, "Lire l'étape à voix haute");
+                speak.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        toggleSpeak(step, "Lire l'étape à voix haute");
+                    }
+                });
+                content.addView(speak);
             }
             previous.setEnabled(page > 0);
             previous.setAlpha(page > 0 ? 1f : 0.35f);
@@ -687,6 +753,8 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(clearChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        remainingLabel = Ui.text(c, "", 16, Ui.GREY);
+        content.addView(remainingLabel, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         updateCheckedLinks();
     }
 
@@ -712,6 +780,25 @@ final class RecipeView extends LinearLayout {
         if (checkAll != null) {
             checkAll.setVisibility(hasCheckableIngredient() && !allIngredientsChecked() ? VISIBLE : GONE);
         }
+        if (remainingLabel != null) {
+            int total = 0;
+            int left = 0;
+            for (int i = 0; i < recipe.ingredients.size(); i++) {
+                if (recipe.ingredients.get(i).endsWith(":")) continue;
+                total++;
+                if (!checked.contains(i)) left++;
+            }
+            if (total == 0) {
+                remainingLabel.setVisibility(GONE);
+            } else {
+                remainingLabel.setVisibility(VISIBLE);
+                remainingLabel.setText(left == 0 ? "Tous les ingrédients sont cochés"
+                        : left + (left > 1 ? " ingrédients restants" : " ingrédient restant"));
+            }
+        }
+        if (copyRemaining != null) {
+            copyRemaining.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        }
     }
 
     private static void strike(CheckBox box) {
@@ -724,6 +811,12 @@ final class RecipeView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         cancelTimer();
+        stopSpeaking();
+        if (tts != null) {
+            tts.shutdown();
+            tts = null;
+            ttsReady = false;
+        }
         super.onDetachedFromWindow();
     }
 
