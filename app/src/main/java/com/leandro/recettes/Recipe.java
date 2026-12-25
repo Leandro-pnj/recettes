@@ -21,6 +21,7 @@ public class Recipe {
     public int cookMinutes = 0;
     public String category = "";
     public long created = System.currentTimeMillis();
+    public long updated = 0;
     public final ArrayList<String> ingredients = new ArrayList<String>();
     public final ArrayList<String> steps = new ArrayList<String>();
 
@@ -39,6 +40,7 @@ public class Recipe {
         o.put("cookMinutes", cookMinutes);
         o.put("category", category);
         o.put("created", created);
+        o.put("updated", updated);
         o.put("ingredients", new JSONArray(ingredients));
         o.put("steps", new JSONArray(steps));
         return o;
@@ -59,6 +61,7 @@ public class Recipe {
         r.cookMinutes = o.optInt("cookMinutes", 0);
         r.category = o.optString("category", "");
         r.created = o.optLong("created", r.created);
+        r.updated = o.optLong("updated", 0);
         read(o.optJSONArray("ingredients"), r.ingredients);
         read(o.optJSONArray("steps"), r.steps);
         return r;

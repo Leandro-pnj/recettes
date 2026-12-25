@@ -105,12 +105,27 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(textSize, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        final TextView screen = Ui.link(this, screenText());
+        screen.setTextColor(Ui.GREY);
+        screen.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean value = !getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("ecran", true);
+                getSharedPreferences("accueil", MODE_PRIVATE).edit().putBoolean("ecran", value).apply();
+                screen.setText(screenText());
+            }
+        });
+        content.addView(screen, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private String screenText() {
+        boolean on = getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("ecran", true);
+        return "Garder l'écran allumé : " + (on ? "oui" : "non");
     }
 
     private void chooseTextSize() {
         final SharedPreferences prefs = getSharedPreferences("accueil", MODE_PRIVATE);
         int current = prefs.getInt("texte", 1);
-        CharSequence[] labels = {"Petit", "Normal", "Grand"};
+        CharSequence[] labels = {"Petit", "Normal", "Grand", "Très grand"};
         new AlertDialog.Builder(this)
                 .setTitle("Taille du texte des recettes")
                 .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {

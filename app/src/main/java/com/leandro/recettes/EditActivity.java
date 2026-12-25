@@ -334,6 +334,7 @@ public class EditActivity extends Screen {
             Ui.message(this, "Titre manquant", "Donnez un nom à la recette.");
             return;
         }
+        if (!isNew) recipe.updated = System.currentTimeMillis();
         if (!Store.save(this, recipe)) {
             Ui.message(this, "Enregistrement impossible", "La mémoire de la tablette est peut-être pleine.");
             return;

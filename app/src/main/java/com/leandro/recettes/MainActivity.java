@@ -218,10 +218,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             TikTok.open(this, r.link);
             return;
         }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         RecipeView view = new RecipeView(this, r, landscape(), this);
         detail = view;
         root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+    }
+
+    private boolean keepScreenOn() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("ecran", true);
     }
 
     private void applyFilter() {
@@ -338,7 +342,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void openRecipe(final Tile tile, final Recipe r) {
         animating = true;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         final RecipeView view = new RecipeView(this, r, landscape(), this);
         view.setVisibility(View.INVISIBLE);
         detail = view;

@@ -54,6 +54,7 @@ final class RecipeView extends LinearLayout {
     private final Button next;
     private final TextView timerLabel;
     private TextView clearChecked;
+    private TextView checkAll;
     private CountDownTimer timer;
     private int timerPage = -1;
     private String timerText = "";
@@ -261,7 +262,10 @@ final class RecipeView extends LinearLayout {
 
     private float sp(float base) {
         int level = getContext().getSharedPreferences("accueil", Context.MODE_PRIVATE).getInt("texte", 1);
-        float scale = level == 0 ? 0.85f : (level == 2 ? 1.25f : 1f);
+        float scale = 1f;
+        if (level == 0) scale = 0.85f;
+        else if (level == 2) scale = 1.25f;
+        else if (level == 3) scale = 1.5f;
         return base * scale;
     }
 
@@ -274,9 +278,18 @@ final class RecipeView extends LinearLayout {
         if (r.cookMinutes > 0) appendMeta(sb, "Cuisson : " + r.cookMinutes + " min");
         if (r.category != null && r.category.length() > 0) appendMeta(sb, r.category);
         if (r.created > 0) {
-            appendMeta(sb, "Ajoutée le " + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(r.created)));
+            appendMeta(sb, "Ajoutée le " + day(r.created));
+        }
+        if (r.updated > 0) {
+            String createdDay = day(r.created);
+            String updatedDay = day(r.updated);
+            if (!updatedDay.equals(createdDay)) appendMeta(sb, "Modifiée le " + updatedDay);
         }
         return sb.toString();
+    }
+
+    private static String day(long time) {
+        return new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(time));
     }
 
     private static void appendMeta(StringBuilder sb, String part) {
@@ -309,17 +322,40 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView share = Ui.link(getContext(), "Partager les ingrédients");
+        share.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                shareIngredients();
+            }
+        });
+        content.addView(share, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
     }
 
-    private void copyIngredients() {
+    private String ingredientsText() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < recipe.ingredients.size(); i++) {
             String s = recipe.ingredients.get(i);
             if (s.endsWith(":")) text.append(s).append("\n");
             else text.append("- ").append(s).append("\n");
         }
-        Ui.copy(getContext(), text.toString().trim());
+        return text.toString().trim();
+    }
+
+    private void copyIngredients() {
+        Ui.copy(getContext(), ingredientsText());
         Toast.makeText(getContext(), "Ingrédients copiés", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareIngredients() {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
+        send.putExtra(Intent.EXTRA_TEXT, recipe.title + "\n\n" + ingredientsText());
+        try {
+            getContext().startActivity(Intent.createChooser(send, "Partager les ingrédients"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(getContext(), "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private void copyRecipe() {
@@ -561,16 +597,25 @@ final class RecipeView extends LinearLayout {
                     else checked.remove(index);
                     strike(box);
                     saveChecked();
-                    if (clearChecked != null) {
-                        clearChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
-                    }
+                    updateCheckedLinks();
                 }
             });
             content.addView(box, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         }
+        checkAll = Ui.link(c, "Tout cocher");
+        checkAll.setTextColor(Ui.GREY);
+        checkAll.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                for (int i = 0; i < recipe.ingredients.size(); i++) {
+                    if (!recipe.ingredients.get(i).endsWith(":")) checked.add(i);
+                }
+                saveChecked();
+                render();
+            }
+        });
+        content.addView(checkAll, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         clearChecked = Ui.link(c, "Tout décocher");
         clearChecked.setTextColor(Ui.GREY);
-        clearChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
         clearChecked.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
                 checked.clear();
@@ -579,6 +624,31 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(clearChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        updateCheckedLinks();
+    }
+
+    private boolean hasCheckableIngredient() {
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) return true;
+        }
+        return false;
+    }
+
+    private boolean allIngredientsChecked() {
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (recipe.ingredients.get(i).endsWith(":")) continue;
+            if (!checked.contains(i)) return false;
+        }
+        return true;
+    }
+
+    private void updateCheckedLinks() {
+        if (clearChecked != null) {
+            clearChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        }
+        if (checkAll != null) {
+            checkAll.setVisibility(hasCheckableIngredient() && !allIngredientsChecked() ? VISIBLE : GONE);
+        }
     }
 
     private static void strike(CheckBox box) {
