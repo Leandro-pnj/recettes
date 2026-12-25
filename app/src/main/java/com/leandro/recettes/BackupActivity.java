@@ -33,6 +33,7 @@ import java.util.zip.ZipOutputStream;
 public class BackupActivity extends Screen {
     private static final String EXPORT_PREFIX = "Recettes-sauvegarde-";
     private static final String SAFETY_PREFIX = "Recettes-avant-import-";
+    private static final int PICK_ZIP = 1;
 
     private TextView status;
     private TextView summary;
@@ -50,6 +51,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(export, Ui.lp(this, Ui.MATCH, Ui.WRAP, 24));
+        Button exportText = Ui.button(this, "Exporter en texte lisible", false);
+        exportText.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportText();
+            }
+        });
+        content.addView(exportText, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -57,6 +65,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(load, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button other = Ui.button(this, "Importer un autre fichier", false);
+        other.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pickOtherFile();
+            }
+        });
+        content.addView(other, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         TextView delete = Ui.link(this, "Supprimer une sauvegarde");
         delete.setTextColor(Ui.GREY);
         delete.setOnClickListener(new View.OnClickListener() {
@@ -89,6 +104,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(deleteAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView verify = Ui.link(this, "Vérifier une sauvegarde");
+        verify.setTextColor(Ui.GREY);
+        verify.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseVerify();
+            }
+        });
+        content.addView(verify, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         summary = Ui.text(this, "", 17, Ui.GREY);
         content.addView(summary, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
         status = Ui.text(this, "", 18, Ui.INK);
@@ -111,8 +134,17 @@ public class BackupActivity extends Screen {
         }
         long total = 0;
         for (int i = 0; i < files.size(); i++) total += files.get(i).length();
-        summary.setText(files.size() + (files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
-                + "  ·  " + size(total) + " au total");
+        long newest = files.get(0).lastModified();
+        SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+        StringBuilder text = new StringBuilder();
+        text.append(files.size()).append(files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
+                .append("  ·  ").append(size(total)).append(" au total");
+        text.append("\nDernière : ").append(format.format(new Date(newest)));
+        long days = (System.currentTimeMillis() - newest) / (24L * 60L * 60L * 1000L);
+        if (days > 7) {
+            text.append("\nDernière sauvegarde il y a ").append(days).append(" jours : pensez à exporter à nouveau.");
+        }
+        summary.setText(text.toString());
     }
 
     private static File downloads() {
@@ -216,34 +248,39 @@ public class BackupActivity extends Screen {
                 .show();
     }
 
-    private void verifyAndChoose(final File file) {
-        int count;
-        int photos;
+    private int[] readBackup(File file) throws Exception {
+        String json = null;
+        int photos = 0;
+        ZipInputStream zip = new ZipInputStream(new FileInputStream(file));
         try {
-            String json = null;
-            photos = 0;
-            ZipInputStream zip = new ZipInputStream(new FileInputStream(file));
-            try {
-                ZipEntry entry;
-                while ((entry = zip.getNextEntry()) != null) {
-                    String n = entry.getName();
-                    if (n.equals("recipes.json")) {
-                        json = new String(Io.bytes(zip, 20 * 1024 * 1024), "UTF-8");
-                    } else if (n.startsWith("photos/") && n.substring(7).matches("[A-Za-z0-9\\-]+\\.jpg")) {
-                        photos++;
-                    }
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String n = entry.getName();
+                if (n.equals("recipes.json")) {
+                    json = new String(Io.bytes(zip, 20 * 1024 * 1024), "UTF-8");
+                } else if (n.startsWith("photos/") && n.substring(7).matches("[A-Za-z0-9\\-]+\\.jpg")) {
+                    photos++;
                 }
-            } finally {
-                zip.close();
             }
-            if (json == null) throw new Exception("ce fichier n'est pas une sauvegarde");
-            count = Store.fromJsonText(json).size();
+        } finally {
+            zip.close();
+        }
+        if (json == null) throw new Exception("ce fichier n'est pas une sauvegarde");
+        int count = Store.fromJsonText(json).size();
+        return new int[]{count, photos};
+    }
+
+    private void verifyAndChoose(final File file) {
+        final int total;
+        final int photoCount;
+        try {
+            int[] info = readBackup(file);
+            total = info[0];
+            photoCount = info[1];
         } catch (Exception e) {
             Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
             return;
         }
-        final int total = count;
-        final int photoCount = photos;
         new AlertDialog.Builder(this)
                 .setTitle("Sauvegarde vérifiée")
                 .setMessage(total + " recette(s) et " + photoCount + " photo(s) trouvée(s).\n\n"
@@ -261,6 +298,33 @@ public class BackupActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void chooseVerify() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Vérifier quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        verifyOnly(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void verifyOnly(File file) {
+        try {
+            int[] info = readBackup(file);
+            Ui.message(this, "Sauvegarde lisible", info[0] + " recette(s) et " + info[1]
+                    + " photo(s) trouvée(s).\n\n" + file.getName());
+        } catch (Exception e) {
+            Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
+        }
     }
 
     private void confirmReplace(final File file) {
@@ -456,5 +520,80 @@ public class BackupActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void pickOtherFile() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("*/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(i, "Choisir une sauvegarde"), PICK_ZIP);
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Impossible", "Aucune application de fichiers n'est disponible.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_ZIP || result != RESULT_OK || data == null || data.getData() == null) return;
+        File tmp = new File(getCacheDir(), "import-externe.zip");
+        try {
+            InputStream in = getContentResolver().openInputStream(data.getData());
+            if (in == null) throw new Exception("fichier introuvable");
+            OutputStream out = new FileOutputStream(tmp);
+            try {
+                Io.copy(in, out, 30L * 1024 * 1024);
+            } finally {
+                out.close();
+                in.close();
+            }
+            verifyAndChoose(tmp);
+        } catch (Exception e) {
+            Ui.message(this, "Fichier illisible", "Impossible de lire le fichier choisi : " + e.getMessage());
+        }
+    }
+
+    private void exportText() {
+        try {
+            File dir = downloads();
+            dir.mkdirs();
+            String name = "Recettes-texte-"
+                    + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".txt";
+            File out = new File(dir, name);
+            List<Recipe> all = Store.all(this);
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < all.size(); i++) {
+                Recipe r = all.get(i);
+                if (i > 0) text.append("\n\n------------------------------\n\n");
+                text.append(r.title).append("\n\n");
+                if (!r.ingredients.isEmpty()) {
+                    text.append("Ingrédients :\n");
+                    for (int j = 0; j < r.ingredients.size(); j++) {
+                        String s = r.ingredients.get(j);
+                        if (s.endsWith(":")) text.append(s).append("\n");
+                        else text.append("- ").append(s).append("\n");
+                    }
+                    text.append("\n");
+                }
+                if (!r.steps.isEmpty()) {
+                    text.append("Étapes :\n");
+                    for (int j = 0; j < r.steps.size(); j++) {
+                        text.append(j + 1).append(". ").append(r.steps.get(j)).append("\n");
+                    }
+                }
+                if (r.note.length() > 0) text.append("\nNote : ").append(r.note).append("\n");
+            }
+            FileOutputStream stream = new FileOutputStream(out);
+            try {
+                stream.write(text.toString().getBytes("UTF-8"));
+            } finally {
+                stream.close();
+            }
+            MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
+            status.setText(all.size() + " recette(s) exportée(s) dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Export texte impossible : " + e.getMessage());
+        }
     }
 }
