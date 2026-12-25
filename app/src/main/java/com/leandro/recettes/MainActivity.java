@@ -261,6 +261,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private static boolean matches(Recipe r, String[] words) {
         StringBuilder sb = new StringBuilder();
         sb.append(r.title).append(' ').append(r.creator).append(' ').append(r.note).append(' ');
+        if (r.category != null) sb.append(r.category).append(' ');
         for (int i = 0; i < r.ingredients.size(); i++) sb.append(r.ingredients.get(i)).append(' ');
         for (int i = 0; i < r.steps.size(); i++) sb.append(r.steps.get(i)).append(' ');
         String text = plain(sb.toString());
@@ -464,6 +465,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         copy.photo = source.photo;
         copy.link = source.link;
         copy.note = source.note;
+        copy.servings = source.servings;
+        copy.prepMinutes = source.prepMinutes;
+        copy.cookMinutes = source.cookMinutes;
+        copy.category = source.category;
         copy.openDirect = source.openDirect;
         copy.favorite = source.favorite;
         copy.ingredients.addAll(source.ingredients);

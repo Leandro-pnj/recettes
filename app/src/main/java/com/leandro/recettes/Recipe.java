@@ -16,6 +16,10 @@ public class Recipe {
     public String note = "";
     public boolean openDirect = false;
     public boolean favorite = false;
+    public int servings = 0;
+    public int prepMinutes = 0;
+    public int cookMinutes = 0;
+    public String category = "";
     public long created = System.currentTimeMillis();
     public final ArrayList<String> ingredients = new ArrayList<String>();
     public final ArrayList<String> steps = new ArrayList<String>();
@@ -30,6 +34,10 @@ public class Recipe {
         o.put("note", note);
         o.put("openDirect", openDirect);
         o.put("favorite", favorite);
+        o.put("servings", servings);
+        o.put("prepMinutes", prepMinutes);
+        o.put("cookMinutes", cookMinutes);
+        o.put("category", category);
         o.put("created", created);
         o.put("ingredients", new JSONArray(ingredients));
         o.put("steps", new JSONArray(steps));
@@ -46,6 +54,10 @@ public class Recipe {
         r.note = o.optString("note", "");
         r.openDirect = o.optBoolean("openDirect", false);
         r.favorite = o.optBoolean("favorite", false);
+        r.servings = o.optInt("servings", 0);
+        r.prepMinutes = o.optInt("prepMinutes", 0);
+        r.cookMinutes = o.optInt("cookMinutes", 0);
+        r.category = o.optString("category", "");
         r.created = o.optLong("created", r.created);
         read(o.optJSONArray("ingredients"), r.ingredients);
         read(o.optJSONArray("steps"), r.steps);

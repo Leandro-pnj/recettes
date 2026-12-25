@@ -27,7 +27,10 @@ import android.widget.Toast;
 
 import org.json.JSONArray;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashSet;
+import java.util.Locale;
 
 /** La recette, etape par etape, affichee par-dessus la grille. */
 final class RecipeView extends LinearLayout {
@@ -114,6 +117,10 @@ final class RecipeView extends LinearLayout {
         TextView creator = Ui.text(c, r.creator.length() > 0 ? "Recette de @" + r.creator : "", 15, Ui.GREY);
         creator.setGravity(Gravity.CENTER_HORIZONTAL);
         if (r.creator.length() == 0) creator.setVisibility(GONE);
+        String metaString = metaText(r);
+        TextView meta = Ui.text(c, metaString, 14, Ui.GREY);
+        meta.setGravity(Gravity.CENTER_HORIZONTAL);
+        if (metaString.length() == 0) meta.setVisibility(GONE);
 
         indicator = Ui.text(c, "", 17, Ui.GREY);
         indicator.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -164,6 +171,7 @@ final class RecipeView extends LinearLayout {
         }
         head.addView(title, Ui.lp(c, Ui.MATCH, Ui.WRAP, 14));
         head.addView(creator, Ui.lp(c, Ui.MATCH, Ui.WRAP, 4));
+        head.addView(meta, Ui.lp(c, Ui.MATCH, Ui.WRAP, 4));
 
         LinearLayout body = new LinearLayout(c);
         body.setPadding(side, 0, side, side);
@@ -255,6 +263,25 @@ final class RecipeView extends LinearLayout {
         int level = getContext().getSharedPreferences("accueil", Context.MODE_PRIVATE).getInt("texte", 1);
         float scale = level == 0 ? 0.85f : (level == 2 ? 1.25f : 1f);
         return base * scale;
+    }
+
+    private static String metaText(Recipe r) {
+        StringBuilder sb = new StringBuilder();
+        if (r.servings > 0) {
+            sb.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+        }
+        if (r.prepMinutes > 0) appendMeta(sb, "Préparation : " + r.prepMinutes + " min");
+        if (r.cookMinutes > 0) appendMeta(sb, "Cuisson : " + r.cookMinutes + " min");
+        if (r.category != null && r.category.length() > 0) appendMeta(sb, r.category);
+        if (r.created > 0) {
+            appendMeta(sb, "Ajoutée le " + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(r.created)));
+        }
+        return sb.toString();
+    }
+
+    private static void appendMeta(StringBuilder sb, String part) {
+        if (sb.length() > 0) sb.append("  ·  ");
+        sb.append(part);
     }
 
     private void addExtras(LinearLayout content) {

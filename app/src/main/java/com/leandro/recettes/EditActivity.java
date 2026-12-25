@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -28,6 +29,12 @@ public class EditActivity extends Screen {
     private String initial;
     private EditText title;
     private EditText note;
+    private EditText servings;
+    private EditText prepMinutes;
+    private EditText cookMinutes;
+    private TextView categoryValue;
+    private String category = "";
+    private static final String[] CATEGORIES = {"Aucune", "Entrée", "Plat", "Dessert", "Boisson", "Autre"};
     private LinearLayout ingredients, steps;
     private PhotoView photo;
 
@@ -106,6 +113,22 @@ public class EditActivity extends Screen {
         note.setText(recipe.note);
         content.addView(note, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
 
+        category = recipe.category == null ? "" : recipe.category;
+        heading("Détails");
+        LinearLayout numbers = Ui.row(this);
+        content.addView(numbers, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        servings = numberField(numbers, "Portions", recipe.servings > 0 ? String.valueOf(recipe.servings) : "");
+        prepMinutes = numberField(numbers, "Préparation (min)", recipe.prepMinutes > 0 ? String.valueOf(recipe.prepMinutes) : "");
+        cookMinutes = numberField(numbers, "Cuisson (min)", recipe.cookMinutes > 0 ? String.valueOf(recipe.cookMinutes) : "");
+        categoryValue = Ui.link(this, categoryText());
+        categoryValue.setTextColor(Ui.INK);
+        categoryValue.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCategory();
+            }
+        });
+        content.addView(categoryValue, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+
         bottom.setVisibility(View.VISIBLE);
         Button cancel = Ui.button(this, "Annuler", false);
         cancel.setOnClickListener(new View.OnClickListener() {
@@ -126,6 +149,46 @@ public class EditActivity extends Screen {
     private void heading(String s) {
         content.addView(Ui.text(this, s, 17, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 22));
         content.addView(Ui.gap(this, 6));
+    }
+
+    private EditText numberField(LinearLayout row, String hint, String value) {
+        EditText e = Ui.field(this, hint, false);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setText(value);
+        row.addView(e, Ui.weight(this, 8));
+        return e;
+    }
+
+    private static int number(EditText e) {
+        if (e == null) return 0;
+        try {
+            int value = Integer.parseInt(e.getText().toString().trim());
+            return Math.max(0, value);
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    private String categoryText() {
+        return "Catégorie : " + (category.length() > 0 ? category : "Aucune");
+    }
+
+    private void chooseCategory() {
+        int current = 0;
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].equals(category)) current = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Catégorie")
+                .setSingleChoiceItems(CATEGORIES, current, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        category = which == 0 ? "" : CATEGORIES[which];
+                        categoryValue.setText(categoryText());
+                        d.dismiss();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void adder(String label, final LinearLayout box, final boolean step) {
@@ -193,6 +256,10 @@ public class EditActivity extends Screen {
         read(ingredients, recipe.ingredients);
         read(steps, recipe.steps);
         recipe.note = note == null ? "" : note.getText().toString().trim();
+        recipe.servings = number(servings);
+        recipe.prepMinutes = number(prepMinutes);
+        recipe.cookMinutes = number(cookMinutes);
+        recipe.category = category;
     }
 
     private void showPhoto() {
