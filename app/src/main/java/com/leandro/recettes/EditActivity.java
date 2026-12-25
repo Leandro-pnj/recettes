@@ -18,7 +18,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /** Ecran de verification avant d'enregistrer (et de modification). */
 public class EditActivity extends Screen {
@@ -35,6 +38,7 @@ public class EditActivity extends Screen {
     private EditText prepMinutes;
     private EditText cookMinutes;
     private TextView categoryValue;
+    private TextView countsLabel;
     private String category = "";
     private static final String[] CATEGORIES = {"Aucune", "Entrée", "Plat", "Dessert", "Boisson", "Autre"};
     private LinearLayout ingredients, steps;
@@ -109,6 +113,8 @@ public class EditActivity extends Screen {
         title = Ui.field(this, "Nom de la recette", false);
         title.setText(recipe.title);
         content.addView(title, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        countsLabel = Ui.text(this, "", 16, Ui.GREY);
+        content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         heading("Créateur");
         creator = Ui.field(this, "Nom du créateur (facultatif)", false);
@@ -131,6 +137,7 @@ public class EditActivity extends Screen {
         content.addView(steps);
         for (String s : recipe.steps) addRow(steps, s, true);
         adder("+ Ajouter une étape", steps, true);
+        updateCounts();
 
         heading("Note");
         note = Ui.field(this, "Astuce ou souvenir (facultatif)", true);
@@ -243,10 +250,20 @@ public class EditActivity extends Screen {
         row.addView(small("\u00d7", new View.OnClickListener() {
             public void onClick(View v) {
                 box.removeView(row);
+                updateCounts();
             }
         }));
         box.addView(row, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        updateCounts();
         return e;
+    }
+
+    private void updateCounts() {
+        if (countsLabel == null) return;
+        int ing = ingredients == null ? 0 : ingredients.getChildCount();
+        int st = steps == null ? 0 : steps.getChildCount();
+        countsLabel.setText(ing + (ing > 1 ? " ingrédients" : " ingrédient")
+                + "  ·  " + st + (st > 1 ? " étapes" : " étape"));
     }
 
     private TextView small(String label, View.OnClickListener click) {
@@ -357,11 +374,26 @@ public class EditActivity extends Screen {
     }
 
     private void save() {
+        save(false);
+    }
+
+    private void save(boolean force) {
         collect();
         if (recipe.title.length() == 0) {
             title.requestFocus();
             Ui.message(this, "Titre manquant", "Donnez un nom à la recette.");
             return;
+        }
+        if (!force) {
+            String duplicate = duplicateTitle();
+            if (duplicate != null) {
+                askSave("Une autre recette a déjà ce titre : « " + duplicate + " ».");
+                return;
+            }
+            if (recipe.ingredients.isEmpty() && recipe.steps.isEmpty()) {
+                askSave("Cette recette n'a ni ingrédient ni étape.");
+                return;
+            }
         }
         if (!isNew) recipe.updated = System.currentTimeMillis();
         if (!Store.save(this, recipe)) {
@@ -370,6 +402,42 @@ public class EditActivity extends Screen {
         }
         setResult(RESULT_OK);
         finish();
+    }
+
+    private void askSave(String message) {
+        new AlertDialog.Builder(this)
+                .setTitle("Enregistrer quand même ?")
+                .setMessage(message)
+                .setPositiveButton("Enregistrer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        save(true);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private static String plain(String s) {
+        if (s == null) return "";
+        String n = Normalizer.normalize(s, Normalizer.Form.NFD);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < n.length(); i++) {
+            char ch = n.charAt(i);
+            if (Character.getType(ch) != Character.NON_SPACING_MARK) out.append(ch);
+        }
+        return out.toString().toLowerCase(Locale.FRENCH).trim();
+    }
+
+    private String duplicateTitle() {
+        String key = plain(recipe.title);
+        if (key.length() == 0) return null;
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            if (plain(other.title).equals(key)) return other.title;
+        }
+        return null;
     }
 
     @Override
