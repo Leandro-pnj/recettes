@@ -5,9 +5,11 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.CountDownTimer;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -16,11 +18,14 @@ import android.view.ViewConfiguration;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
 
 import java.util.HashSet;
 
@@ -45,6 +50,7 @@ final class RecipeView extends LinearLayout {
     private final Button previous;
     private final Button next;
     private final TextView timerLabel;
+    private TextView clearChecked;
     private CountDownTimer timer;
     private int timerPage = -1;
     private String timerText = "";
@@ -173,7 +179,41 @@ final class RecipeView extends LinearLayout {
             body.addView(steps, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         }
         addView(body, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
+        loadChecked();
         render();
+    }
+
+    private SharedPreferences checkedPrefs() {
+        return getContext().getSharedPreferences("coches", Context.MODE_PRIVATE);
+    }
+
+    private void loadChecked() {
+        checked.clear();
+        String raw = checkedPrefs().getString(recipe.id, "");
+        if (raw.length() == 0) return;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                String value = a.optString(i, "");
+                for (int j = 0; j < recipe.ingredients.size(); j++) {
+                    if (recipe.ingredients.get(j).equals(value)) {
+                        checked.add(j);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            checked.clear();
+        }
+    }
+
+    private void saveChecked() {
+        JSONArray a = new JSONArray();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (checked.contains(i)) a.put(recipe.ingredients.get(i));
+        }
+        SharedPreferences.Editor editor = checkedPrefs().edit().putString(recipe.id, a.toString());
+        editor.apply();
     }
 
     private void shareRecipe() {
@@ -196,6 +236,10 @@ final class RecipeView extends LinearLayout {
             if (text.length() > 0) text.append("\n");
             text.append("Vidéo : ").append(recipe.link);
         }
+        if (recipe.note.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Note : ").append(recipe.note);
+        }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
@@ -216,6 +260,17 @@ final class RecipeView extends LinearLayout {
     private void addExtras(LinearLayout content) {
         addCopyIngredients(content);
         addNote(content);
+        addRecipeExtras(content);
+    }
+
+    private void addRecipeExtras(LinearLayout content) {
+        TextView copy = Ui.link(getContext(), "Copier la recette");
+        copy.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                copyRecipe();
+            }
+        });
+        content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
     }
 
     private void addCopyIngredients(LinearLayout content) {
@@ -240,6 +295,32 @@ final class RecipeView extends LinearLayout {
         Toast.makeText(getContext(), "Ingrédients copiés", Toast.LENGTH_SHORT).show();
     }
 
+    private void copyRecipe() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title).append("\n\n");
+        if (!recipe.ingredients.isEmpty()) {
+            text.append("Ingrédients :\n");
+            for (int i = 0; i < recipe.ingredients.size(); i++) {
+                String s = recipe.ingredients.get(i);
+                if (s.endsWith(":")) text.append(s).append("\n");
+                else text.append("- ").append(s).append("\n");
+            }
+            text.append("\n");
+        }
+        if (!recipe.steps.isEmpty()) {
+            text.append("Étapes :\n");
+            for (int i = 0; i < recipe.steps.size(); i++) {
+                text.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+            }
+        }
+        if (recipe.note.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Note : ").append(recipe.note);
+        }
+        Ui.copy(getContext(), text.toString().trim());
+        Toast.makeText(getContext(), "Recette copiée", Toast.LENGTH_SHORT).show();
+    }
+
     private void addNote(LinearLayout content) {
         if (recipe.note.length() == 0) return;
         content.addView(heading("Note"));
@@ -251,19 +332,50 @@ final class RecipeView extends LinearLayout {
     private void chooseTimer() {
         if (showAll || page <= 0) return;
         final int[] minutes = {1, 3, 5, 10, 15, 30};
-        CharSequence[] choices = new CharSequence[minutes.length];
+        CharSequence[] choices = new CharSequence[minutes.length + 1];
         for (int i = 0; i < minutes.length; i++) {
             choices[i] = minutes[i] + (minutes[i] > 1 ? " minutes" : " minute");
         }
+        choices[minutes.length] = "Autre durée…";
         new AlertDialog.Builder(getContext())
                 .setTitle("Minuteur de l'étape")
                 .setItems(choices, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
-                        startTimer(minutes[which]);
+                        if (which < minutes.length) startTimer(minutes[which]);
+                        else askTimer();
                     }
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void askTimer() {
+        final EditText field = Ui.field(getContext(), "Minutes", false);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        final AlertDialog dialog = new AlertDialog.Builder(getContext())
+                .setTitle("Autre durée")
+                .setMessage("Minutes, entre 1 et 180 :")
+                .setView(field)
+                .setPositiveButton("OK", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = field.getText().toString().trim();
+                try {
+                    int minutes = Integer.parseInt(value);
+                    if (minutes < 1 || minutes > 180) {
+                        field.setError("Entre 1 et 180");
+                        return;
+                    }
+                    startTimer(minutes);
+                    dialog.dismiss();
+                } catch (NumberFormatException e) {
+                    field.setError("Nombre invalide");
+                }
+            }
+        });
     }
 
     private void startTimer(int minutes) {
@@ -421,10 +533,25 @@ final class RecipeView extends LinearLayout {
                     if (on) checked.add(index);
                     else checked.remove(index);
                     strike(box);
+                    saveChecked();
+                    if (clearChecked != null) {
+                        clearChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+                    }
                 }
             });
             content.addView(box, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         }
+        clearChecked = Ui.link(c, "Tout décocher");
+        clearChecked.setTextColor(Ui.GREY);
+        clearChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        clearChecked.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                checked.clear();
+                saveChecked();
+                render();
+            }
+        });
+        content.addView(clearChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
     }
 
     private static void strike(CheckBox box) {
