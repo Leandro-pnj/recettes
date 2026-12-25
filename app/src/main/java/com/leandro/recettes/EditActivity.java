@@ -28,6 +28,8 @@ public class EditActivity extends Screen {
     private boolean isNew;
     private String initial;
     private EditText title;
+    private EditText creator;
+    private EditText videoLink;
     private EditText note;
     private EditText servings;
     private EditText prepMinutes;
@@ -37,6 +39,7 @@ public class EditActivity extends Screen {
     private static final String[] CATEGORIES = {"Aucune", "Entrée", "Plat", "Dessert", "Boisson", "Autre"};
     private LinearLayout ingredients, steps;
     private PhotoView photo;
+    private TextView removePhoto;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -90,11 +93,32 @@ public class EditActivity extends Screen {
         buttons.addView(gallery, Ui.weight(this, 0));
         buttons.addView(camera, Ui.weight(this, 10));
         content.addView(buttons, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        removePhoto = Ui.link(this, "Retirer la photo");
+        removePhoto.setTextColor(Ui.GREY);
+        removePhoto.setVisibility(recipe.photo.length() > 0 ? View.VISIBLE : View.GONE);
+        removePhoto.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                recipe.photo = "";
+                showPhoto();
+                removePhoto.setVisibility(View.GONE);
+            }
+        });
+        content.addView(removePhoto, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Titre");
         title = Ui.field(this, "Nom de la recette", false);
         title.setText(recipe.title);
         content.addView(title, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+
+        heading("Créateur");
+        creator = Ui.field(this, "Nom du créateur (facultatif)", false);
+        creator.setText(recipe.creator);
+        content.addView(creator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+
+        heading("Lien de la vidéo");
+        videoLink = Ui.field(this, "https://... (facultatif)", false);
+        videoLink.setText(recipe.link);
+        content.addView(videoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
 
         heading("Ingrédients");
         ingredients = Ui.column(this);
@@ -253,6 +277,10 @@ public class EditActivity extends Screen {
 
     private void collect() {
         recipe.title = title.getText().toString().trim();
+        String enteredCreator = creator == null ? "" : creator.getText().toString().trim();
+        if (enteredCreator.startsWith("@")) enteredCreator = enteredCreator.substring(1).trim();
+        recipe.creator = enteredCreator;
+        recipe.link = videoLink == null ? "" : videoLink.getText().toString().trim();
         read(ingredients, recipe.ingredients);
         read(steps, recipe.steps);
         recipe.note = note == null ? "" : note.getText().toString().trim();
@@ -316,6 +344,7 @@ public class EditActivity extends Screen {
         }
         recipe.photo = name;
         showPhoto();
+        if (removePhoto != null) removePhoto.setVisibility(View.VISIBLE);
     }
 
     @Override

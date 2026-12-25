@@ -73,6 +73,9 @@ public class AddActivity extends Screen {
 
     private void showChoice() {
         build("Ajouter une recette");
+        int total = Store.all(this).size();
+        content.addView(Ui.text(this, total + (total > 1 ? " recettes enregistrées" : " recette enregistrée"), 16, Ui.GREY),
+                Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         big("Depuis TikTok", new View.OnClickListener() {
             public void onClick(View v) {
                 show(LINK);
@@ -151,11 +154,24 @@ public class AddActivity extends Screen {
         return b;
     }
 
+    private TextView clearLink(final EditText target) {
+        TextView clear = Ui.link(this, "Effacer");
+        clear.setTextColor(Ui.GREY);
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                target.setText("");
+                target.requestFocus();
+            }
+        });
+        return clear;
+    }
+
     private void showLink() {
         build("Depuis TikTok");
         content.addView(Ui.text(this, "Collez le lien de la vidéo.", 18, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
         input = Ui.field(this, "https://vm.tiktok.com/...", false);
         content.addView(input, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        content.addView(clearLink(input), Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         content.addView(paste(false), Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
         final Button go = Ui.button(this, "Importer", true);
         content.addView(go, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
@@ -260,6 +276,7 @@ public class AddActivity extends Screen {
         input = Ui.field(this, "Votre texte ici", true);
         input.setMinLines(10);
         content.addView(input, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        content.addView(clearLink(input), Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
 
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
