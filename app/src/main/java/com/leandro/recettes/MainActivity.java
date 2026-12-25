@@ -31,6 +31,7 @@ import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity implements RecipeView.Listener {
     private static final float TILE_SP = 17;
     private static final String PREFS = "accueil";
+    private static final String NO_CATEGORY = "Sans catégorie";
     private static final String[] CATEGORIES = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
 
     private final ArrayList<Recipe> recipes = new ArrayList<Recipe>();
@@ -58,6 +60,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView categoryFilterLabel;
     private TextView clearFiltersLabel;
     private String categoryFilter = "";
+    private String lastRandomId = "";
     private int sortMode;
     private boolean favoritesOnly;
     private Adapter adapter;
@@ -69,6 +72,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         super.onCreate(state);
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
+        categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
         root = new FrameLayout(this);
 
         grid = new GridView(this);
@@ -150,7 +154,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 4;
+                sortMode = (sortMode + 1) % 5;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -234,6 +238,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 1) return "Tri : A à Z";
         if (sortMode == 2) return "Tri : Z à A";
         if (sortMode == 3) return "Tri : catégorie";
+        if (sortMode == 4) return "Tri : modifiées";
         return "Tri : récentes";
     }
 
@@ -241,17 +246,24 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return "Catégorie : " + (categoryFilter.length() > 0 ? categoryFilter : "toutes");
     }
 
-    private void clearFilters() {
-        if (search != null) search.setText("");
-        favoritesOnly = false;
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", false).apply();
-        if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
-        categoryFilter = "";
-        if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
-        applyFilter();
+    private boolean hasUncategorized() {
+        for (int i = 0; i < recipes.size(); i++) {
+            String cat = recipes.get(i).category;
+            if (cat == null || cat.length() == 0) return true;
+        }
+        return false;
     }
 
-    private void cycleCategoryFilter() {
+    private boolean categoryFilterAvailable() {
+        if (categoryFilter.length() == 0) return true;
+        if (NO_CATEGORY.equals(categoryFilter)) return hasUncategorized();
+        for (int i = 0; i < recipes.size(); i++) {
+            if (categoryFilter.equals(recipes.get(i).category)) return true;
+        }
+        return false;
+    }
+
+    private ArrayList<String> categoryOptions() {
         ArrayList<String> options = new ArrayList<String>();
         for (int i = 0; i < CATEGORIES.length; i++) {
             for (int j = 0; j < recipes.size(); j++) {
@@ -261,6 +273,27 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 }
             }
         }
+        if (hasUncategorized()) options.add(NO_CATEGORY);
+        return options;
+    }
+
+    private void saveCategoryFilter() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("catfilter", categoryFilter).apply();
+    }
+
+    private void clearFilters() {
+        if (search != null) search.setText("");
+        favoritesOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", false).apply();
+        if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
+        categoryFilter = "";
+        saveCategoryFilter();
+        if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
+        applyFilter();
+    }
+
+    private void cycleCategoryFilter() {
+        ArrayList<String> options = categoryOptions();
         if (options.isEmpty()) {
             categoryFilter = "";
         } else if (categoryFilter.length() == 0) {
@@ -269,6 +302,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             int index = options.indexOf(categoryFilter);
             categoryFilter = index < 0 || index + 1 >= options.size() ? "" : options.get(index + 1);
         }
+        saveCategoryFilter();
         categoryFilterLabel.setText(categoryFilterText());
         applyFilter();
     }
@@ -283,7 +317,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             Ui.message(this, "Aucune recette", "Ajoutez une recette ou modifiez les filtres.");
             return;
         }
-        Recipe r = shown.get((int) (Math.random() * shown.size()));
+        ArrayList<Recipe> choices = new ArrayList<Recipe>();
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.size() > 1 && shown.get(i).id.equals(lastRandomId)) continue;
+            choices.add(shown.get(i));
+        }
+        if (choices.isEmpty()) choices.addAll(shown);
+        Recipe r = choices.get((int) (Math.random() * choices.size()));
+        lastRandomId = r.id;
         if (r.openDirect && r.link.length() > 0) {
             TikTok.open(this, r.link);
             return;
@@ -302,11 +343,22 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (adapter == null || empty == null) return;
         String query = search == null ? "" : plain(search.getText().toString().trim());
         String[] words = query.length() == 0 ? new String[0] : query.split("\\s+");
+        if (categoryFilter.length() > 0 && !categoryFilterAvailable()) {
+            categoryFilter = "";
+            saveCategoryFilter();
+            if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
+        }
         shown.clear();
         for (int i = 0; i < recipes.size(); i++) {
             Recipe r = recipes.get(i);
             if (favoritesOnly && !r.favorite) continue;
-            if (categoryFilter.length() > 0 && !categoryFilter.equals(r.category)) continue;
+            if (categoryFilter.length() > 0) {
+                if (NO_CATEGORY.equals(categoryFilter)) {
+                    if (r.category != null && r.category.length() > 0) continue;
+                } else if (!categoryFilter.equals(r.category)) {
+                    continue;
+                }
+            }
             if (words.length == 0 || matches(r, words)) shown.add(r);
         }
         Collections.sort(shown, order());
@@ -371,6 +423,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     if (c != 0) return c;
                     c = plain(a.title).compareTo(plain(b.title));
                     if (c != 0) return c;
+                } else if (mode == 4) {
+                    long ma = a.updated > 0 ? a.updated : a.created;
+                    long mb = b.updated > 0 ? b.updated : b.created;
+                    if (ma != mb) return ma > mb ? -1 : 1;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -513,7 +569,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void menu(final Recipe r) {
         String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        String[] choices = {favorite, "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
                 .setItems(choices, new DialogInterface.OnClickListener() {
@@ -521,13 +577,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         if (which == 0) {
                             toggleFavorite(r);
                         } else if (which == 1) {
-                            chooseCategory(r);
+                            Ui.copy(MainActivity.this, r.title);
+                            Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
                         } else if (which == 2) {
-                            duplicate(r);
+                            chooseCategory(r);
                         } else if (which == 3) {
+                            duplicate(r);
+                        } else if (which == 4) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 4) {
+                        } else if (which == 5) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
