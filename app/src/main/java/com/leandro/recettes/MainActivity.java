@@ -52,7 +52,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView empty;
     private EditText search;
     private TextView sortLabel;
+    private TextView favoritesLabel;
     private int sortMode;
+    private boolean favoritesOnly;
     private Adapter adapter;
     private RecipeView detail;
     private boolean animating;
@@ -61,13 +63,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
+        favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
         root = new FrameLayout(this);
 
         grid = new GridView(this);
         grid.setNumColumns(columns());
         grid.setHorizontalSpacing(Ui.dp(this, 24));
         grid.setVerticalSpacing(Ui.dp(this, 26));
-        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 88), Ui.dp(this, 28), Ui.dp(this, 100));
+        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 138), Ui.dp(this, 28), Ui.dp(this, 100));
         grid.setClipToPadding(false);
         grid.setSelector(new ColorDrawable(0));
         grid.setVerticalScrollBarEnabled(false);
@@ -111,9 +114,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         p.setMargins(0, 0, Ui.dp(this, 24), Ui.dp(this, 24));
         root.addView(add, p);
 
-        LinearLayout bar = Ui.row(this);
-        bar.setBackgroundColor(Ui.WHITE);
-        bar.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout top = Ui.column(this);
+        top.setBackgroundColor(Ui.WHITE);
+        top.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 20), Ui.dp(this, 6));
+        LinearLayout searchRow = Ui.row(this);
         search = Ui.field(this, "Rechercher une recette", false);
         search.setSingleLine(true);
         search.addTextChangedListener(new TextWatcher() {
@@ -127,18 +131,46 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 applyFilter();
             }
         });
-        bar.addView(search, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        TextView clear = Ui.link(this, "×");
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                search.setText("");
+            }
+        });
+        searchRow.addView(clear);
+        top.addView(searchRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+
+        LinearLayout controls = Ui.row(this);
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = sortMode == 0 ? 1 : 0;
+                sortMode = (sortMode + 1) % 3;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
             }
         });
-        bar.addView(sortLabel);
-        root.addView(bar, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.TOP));
+        controls.addView(sortLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        favoritesLabel = Ui.link(this, favoritesText());
+        favoritesLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                favoritesOnly = !favoritesOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", favoritesOnly).apply();
+                favoritesLabel.setText(favoritesText());
+                applyFilter();
+            }
+        });
+        controls.addView(favoritesLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        TextView random = Ui.link(this, "Au hasard");
+        random.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openRandom();
+            }
+        });
+        controls.addView(random, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        top.addView(controls, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        root.addView(top, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.TOP));
 
         setContentView(root);
         root.setFocusableInTouchMode(true);
@@ -166,7 +198,30 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private String sortText() {
-        return sortMode == 0 ? "Trier : récentes" : "Trier : A à Z";
+        if (sortMode == 1) return "Tri : A à Z";
+        if (sortMode == 2) return "Tri : Z à A";
+        return "Tri : récentes";
+    }
+
+    private String favoritesText() {
+        return favoritesOnly ? "Favoris : oui" : "Favoris : non";
+    }
+
+    private void openRandom() {
+        if (animating || detail != null) return;
+        if (shown.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Ajoutez une recette ou modifiez les filtres.");
+            return;
+        }
+        Recipe r = shown.get((int) (Math.random() * shown.size()));
+        if (r.openDirect && r.link.length() > 0) {
+            TikTok.open(this, r.link);
+            return;
+        }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        RecipeView view = new RecipeView(this, r, landscape(), this);
+        detail = view;
+        root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
     }
 
     private void applyFilter() {
@@ -176,6 +231,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         shown.clear();
         for (int i = 0; i < recipes.size(); i++) {
             Recipe r = recipes.get(i);
+            if (favoritesOnly && !r.favorite) continue;
             if (words.length == 0 || matches(r, words)) shown.add(r);
         }
         Collections.sort(shown, order());
@@ -204,7 +260,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private static boolean matches(Recipe r, String[] words) {
         StringBuilder sb = new StringBuilder();
-        sb.append(r.title).append(' ').append(r.creator).append(' ');
+        sb.append(r.title).append(' ').append(r.creator).append(' ').append(r.note).append(' ');
         for (int i = 0; i < r.ingredients.size(); i++) sb.append(r.ingredients.get(i)).append(' ');
         for (int i = 0; i < r.steps.size(); i++) sb.append(r.steps.get(i)).append(' ');
         String text = plain(sb.toString());
@@ -221,6 +277,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
                 if (mode == 1) {
                     int c = plain(a.title).compareTo(plain(b.title));
+                    if (c != 0) return c;
+                } else if (mode == 2) {
+                    int c = plain(b.title).compareTo(plain(a.title));
                     if (c != 0) return c;
                 }
                 if (a.created == b.created) return 0;
