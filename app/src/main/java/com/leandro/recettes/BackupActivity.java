@@ -1,12 +1,16 @@
 package com.leandro.recettes;
 
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.media.MediaScannerConnection;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import java.io.File;
@@ -31,6 +35,7 @@ public class BackupActivity extends Screen {
     private static final String SAFETY_PREFIX = "Recettes-avant-import-";
 
     private TextView status;
+    private TextView summary;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -60,8 +65,54 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(delete, Ui.lp(this, Ui.MATCH, Ui.WRAP, 14));
+        TextView share = Ui.link(this, "Partager une sauvegarde");
+        share.setTextColor(Ui.GREY);
+        share.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseShare();
+            }
+        });
+        content.addView(share, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView rename = Ui.link(this, "Renommer une sauvegarde");
+        rename.setTextColor(Ui.GREY);
+        rename.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseRename();
+            }
+        });
+        content.addView(rename, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView deleteAll = Ui.link(this, "Supprimer toutes les sauvegardes");
+        deleteAll.setTextColor(Ui.GREY);
+        deleteAll.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteAll();
+            }
+        });
+        content.addView(deleteAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        summary = Ui.text(this, "", 17, Ui.GREY);
+        content.addView(summary, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
         status = Ui.text(this, "", 18, Ui.INK);
-        content.addView(status, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
+        content.addView(status, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        updateSummary();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateSummary();
+    }
+
+    private void updateSummary() {
+        if (summary == null) return;
+        ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            summary.setText("Aucune sauvegarde dans Téléchargements");
+            return;
+        }
+        long total = 0;
+        for (int i = 0; i < files.size(); i++) total += files.get(i).length();
+        summary.setText(files.size() + (files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
+                + "  ·  " + size(total) + " au total");
     }
 
     private static File downloads() {
@@ -109,6 +160,7 @@ public class BackupActivity extends Screen {
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
+        updateSummary();
     }
 
     private ArrayList<File> backups() {
@@ -266,6 +318,7 @@ public class BackupActivity extends Screen {
         } catch (Exception e) {
             status.setText("Import impossible : " + e.getMessage());
         }
+        updateSummary();
     }
 
     private void chooseDelete() {
@@ -293,6 +346,112 @@ public class BackupActivity extends Screen {
                     public void onClick(DialogInterface d, int which) {
                         if (file.delete()) status.setText("Sauvegarde supprimée : " + file.getName());
                         else status.setText("Suppression impossible : " + file.getName());
+                        updateSummary();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void chooseShare() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Partager quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        share(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void share(File file) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/zip");
+        send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(file));
+        send.putExtra(Intent.EXTRA_SUBJECT, file.getName());
+        try {
+            startActivity(Intent.createChooser(send, "Partager la sauvegarde"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut recevoir ce fichier.");
+        }
+    }
+
+    private void chooseRename() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Renommer quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        promptRename(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void promptRename(final File file) {
+        final EditText field = Ui.field(this, "Nouveau nom", false);
+        field.setText(file.getName());
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Renommer la sauvegarde")
+                .setView(field)
+                .setPositiveButton("Renommer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = field.getText().toString().trim();
+                if (name.length() == 0) {
+                    field.setError("Nom vide");
+                    return;
+                }
+                if (!name.toLowerCase(Locale.US).endsWith(".zip")) name = name + ".zip";
+                if (!name.toLowerCase(Locale.US).startsWith("recettes")) name = "Recettes-" + name;
+                File target = new File(downloads(), name);
+                if (target.exists() && !target.getAbsolutePath().equals(file.getAbsolutePath())) {
+                    field.setError("Ce nom existe déjà");
+                    return;
+                }
+                if (file.renameTo(target)) {
+                    status.setText("Sauvegarde renommée : " + target.getName());
+                    dialog.dismiss();
+                    updateSummary();
+                } else {
+                    field.setError("Renommage impossible");
+                }
+            }
+        });
+    }
+
+    private void confirmDeleteAll() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer toutes les sauvegardes ?")
+                .setMessage(files.size() + " fichier(s) Recettes...zip seront supprimés de Téléchargements.\n\n"
+                        + "Les recettes de l'application ne sont pas modifiées.")
+                .setPositiveButton("Supprimer tout", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int deleted = 0;
+                        for (int i = 0; i < files.size(); i++) {
+                            if (files.get(i).delete()) deleted++;
+                        }
+                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        updateSummary();
                     }
                 })
                 .setNegativeButton("Annuler", null)
