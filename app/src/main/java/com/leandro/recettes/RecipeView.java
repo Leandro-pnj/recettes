@@ -276,6 +276,9 @@ final class RecipeView extends LinearLayout {
         }
         if (r.prepMinutes > 0) appendMeta(sb, "Préparation : " + r.prepMinutes + " min");
         if (r.cookMinutes > 0) appendMeta(sb, "Cuisson : " + r.cookMinutes + " min");
+        if (r.prepMinutes > 0 && r.cookMinutes > 0) {
+            appendMeta(sb, "Temps total : " + (r.prepMinutes + r.cookMinutes) + " min");
+        }
         if (r.category != null && r.category.length() > 0) appendMeta(sb, r.category);
         if (r.created > 0) {
             appendMeta(sb, "Ajoutée le " + day(r.created));
@@ -311,6 +314,16 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        if (recipe.link.length() > 0) {
+            TextView copyLink = Ui.link(getContext(), "Copier le lien de la vidéo");
+            copyLink.setOnClickListener(new OnClickListener() {
+                public void onClick(View v) {
+                    Ui.copy(getContext(), recipe.link);
+                    Toast.makeText(getContext(), "Lien copié", Toast.LENGTH_SHORT).show();
+                }
+            });
+            content.addView(copyLink, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        }
     }
 
     private void addCopyIngredients(LinearLayout content) {
@@ -390,6 +403,39 @@ final class RecipeView extends LinearLayout {
         TextView t = Ui.text(getContext(), recipe.note, sp(20), Ui.INK);
         t.setPadding(0, Ui.dp(getContext(), 4), 0, Ui.dp(getContext(), 8));
         content.addView(t);
+        TextView copy = Ui.link(getContext(), "Copier la note");
+        copy.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                Ui.copy(getContext(), recipe.note);
+                Toast.makeText(getContext(), "Note copiée", Toast.LENGTH_SHORT).show();
+            }
+        });
+        content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+    }
+
+    private String stepsText() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            text.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+        }
+        return text.toString().trim();
+    }
+
+    private void copySteps() {
+        Ui.copy(getContext(), stepsText());
+        Toast.makeText(getContext(), "Étapes copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareText(String text, String chooser) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            getContext().startActivity(Intent.createChooser(send, chooser));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(getContext(), "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private void chooseTimer() {
@@ -538,6 +584,15 @@ final class RecipeView extends LinearLayout {
                 t.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
                 content.addView(t);
             }
+            if (!recipe.steps.isEmpty()) {
+                TextView copySteps = Ui.link(c, "Copier les étapes");
+                copySteps.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        copySteps();
+                    }
+                });
+                content.addView(copySteps);
+            }
         } else {
             mode.setText("Tout voir");
             navigation.setVisibility(VISIBLE);
@@ -554,6 +609,14 @@ final class RecipeView extends LinearLayout {
                 t.setLineSpacing(Ui.dp(c, 6), 1f);
                 content.setGravity(Gravity.CENTER);
                 content.addView(t, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+                final String shared = recipe.title + "\nÉtape " + page + "/" + total + "\n" + step;
+                TextView share = Ui.link(c, "Partager cette étape");
+                share.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        shareText(shared, "Partager l'étape");
+                    }
+                });
+                content.addView(share);
             }
             previous.setEnabled(page > 0);
             previous.setAlpha(page > 0 ? 1f : 0.35f);
