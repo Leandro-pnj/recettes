@@ -244,6 +244,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(removeDuplicates, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView invertIngredients = Ui.link(this, "Inverser les ingrédients");
+        invertIngredients.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmInvertIngredients();
+            }
+        });
+        content.addView(invertIngredients, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView capitalizeIngredientsLink = Ui.link(this, "Majuscule au début des ingrédients");
+        capitalizeIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                capitalizeIngredients();
+            }
+        });
+        content.addView(capitalizeIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -292,6 +306,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(capitalizeStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView removeStepsDuplicates = Ui.link(this, "Supprimer les étapes en double");
+        removeStepsDuplicates.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmRemoveDuplicateSteps();
+            }
+        });
+        content.addView(removeStepsDuplicates, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         updateCounts();
 
         heading("Note");
@@ -299,7 +320,11 @@ public class EditActivity extends Screen {
         note.setText(recipe.note);
         content.addView(note, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         final TextView clearNote = Ui.link(this, "Effacer la note");
-        clearNote.setVisibility(note.getText().toString().trim().length() > 0 ? View.VISIBLE : View.GONE);
+        final TextView noteWords = Ui.text(this, "", 15, Ui.GREY);
+        boolean noteHasText = note.getText().toString().trim().length() > 0;
+        clearNote.setVisibility(noteHasText ? View.VISIBLE : View.GONE);
+        noteWords.setText(wordCountText(note.getText().toString()));
+        noteWords.setVisibility(noteHasText ? View.VISIBLE : View.GONE);
         note.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -308,7 +333,10 @@ public class EditActivity extends Screen {
             }
 
             public void afterTextChanged(Editable s) {
-                clearNote.setVisibility(s.toString().trim().length() > 0 ? View.VISIBLE : View.GONE);
+                boolean has = s.toString().trim().length() > 0;
+                clearNote.setVisibility(has ? View.VISIBLE : View.GONE);
+                noteWords.setText(wordCountText(s.toString()));
+                noteWords.setVisibility(has ? View.VISIBLE : View.GONE);
             }
         });
         clearNote.setOnClickListener(new View.OnClickListener() {
@@ -324,6 +352,14 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(copyNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView pasteNoteLink = Ui.link(this, "Coller la note");
+        pasteNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteNote();
+            }
+        });
+        content.addView(pasteNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
         heading("Détails");
@@ -850,6 +886,120 @@ public class EditActivity extends Screen {
             return s;
         }
         return s;
+    }
+
+    private void confirmInvertIngredients() {
+        if (ingredients == null || ingredients.getChildCount() < 2) {
+            Ui.message(this, "Rien à inverser", "Il faut au moins deux ingrédients.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Inverser l'ordre des ingrédients ?")
+                .setMessage("Le dernier ingrédient deviendra le premier.")
+                .setPositiveButton("Inverser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        ArrayList<View> rows = new ArrayList<View>();
+                        for (int i = 0; i < ingredients.getChildCount(); i++) rows.add(ingredients.getChildAt(i));
+                        ingredients.removeAllViews();
+                        for (int i = rows.size() - 1; i >= 0; i--) ingredients.addView(rows.get(i));
+                        Toast.makeText(EditActivity.this, "Ingrédients inversés", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void capitalizeIngredients() {
+        if (ingredients == null) return;
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = capitalizeFirst(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Aucune majuscule à ajouter", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " ingrédients modifiés" : " ingrédient modifié"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void confirmRemoveDuplicateSteps() {
+        if (steps == null || steps.getChildCount() < 2) {
+            Ui.message(this, "Aucun doublon", "Aucune étape n'est présente plusieurs fois.");
+            return;
+        }
+        final ArrayList<View> toRemove = duplicateStepRows();
+        if (toRemove.isEmpty()) {
+            Ui.message(this, "Aucun doublon", "Aucune étape n'est présente plusieurs fois.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les doublons ?")
+                .setMessage(toRemove.size() + (toRemove.size() > 1
+                        ? " lignes d'étapes en double seront supprimées."
+                        : " ligne d'étape en double sera supprimée."))
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        for (int i = 0; i < toRemove.size(); i++) steps.removeView(toRemove.get(i));
+                        updateCounts();
+                        Toast.makeText(EditActivity.this,
+                                toRemove.size() + (toRemove.size() > 1 ? " doublons supprimés" : " doublon supprimé"),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private ArrayList<View> duplicateStepRows() {
+        ArrayList<View> dups = new ArrayList<View>();
+        ArrayList<String> seen = new ArrayList<String>();
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            View row = steps.getChildAt(i);
+            String s = rowText(row).trim();
+            if (s.length() == 0) continue;
+            String key = s.toLowerCase(Locale.FRENCH);
+            if (seen.contains(key)) dups.add(row);
+            else seen.add(key);
+        }
+        return dups;
+    }
+
+    private void pasteNote() {
+        final String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord un texte dans le presse-papiers.");
+            return;
+        }
+        if (note.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer la note ?")
+                    .setMessage("Le texte actuel de la note sera remplacé par le presse-papiers.")
+                    .setPositiveButton("Coller", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            note.setText(clip);
+                            Toast.makeText(EditActivity.this, "Note collée", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        note.setText(clip);
+        Toast.makeText(this, "Note collée", Toast.LENGTH_SHORT).show();
+    }
+
+    private static String wordCountText(String s) {
+        String value = s == null ? "" : s.trim();
+        if (value.length() == 0) return "";
+        int words = value.split("\\s+").length;
+        return words + (words > 1 ? " mots" : " mot");
     }
 
     private void cleanSpaces() {
