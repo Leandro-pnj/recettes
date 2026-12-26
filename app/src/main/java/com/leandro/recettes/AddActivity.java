@@ -259,6 +259,42 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(resetNotes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetCategories = Ui.link(this, "Réinitialiser les catégories");
+        resetCategories.setTextColor(Ui.GREY);
+        resetCategories.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetCategories();
+            }
+        });
+        content.addView(resetCategories, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetCategories() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les catégories ?")
+                .setMessage("La catégorie de toutes les recettes sera remise à Aucune.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.category != null && r.category.length() > 0) {
+                                r.category = "";
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucune catégorie", "Aucune recette n'a de catégorie.");
+                        } else {
+                            Ui.message(AddActivity.this, "Catégories réinitialisées",
+                                    changed + (changed > 1 ? " recettes n'ont plus de catégorie."
+                                            : " recette n'a plus de catégorie."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmResetNotes() {

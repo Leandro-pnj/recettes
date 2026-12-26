@@ -186,6 +186,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportFinished, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoIngredient = Ui.button(this, "Exporter les recettes sans ingrédient", false);
+        exportNoIngredient.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoIngredient();
+            }
+        });
+        content.addView(exportNoIngredient, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -379,12 +386,14 @@ public class BackupActivity extends Screen {
         int favoriteCount = 0;
         int noteCount = 0;
         int noStepCount = 0;
+        int noIngredientCount = 0;
         int doneCount = 0;
         ArrayList<String> creators = new ArrayList<String>();
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
             if (r.steps.isEmpty()) noStepCount++;
+            if (r.ingredients.isEmpty()) noIngredientCount++;
             if (allStepsDone(r)) doneCount++;
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() == 0) continue;
@@ -411,6 +420,9 @@ public class BackupActivity extends Screen {
         if (noStepCount > 0) {
             appLine += "  ·  " + noStepCount + " sans étape";
         }
+        if (noIngredientCount > 0) {
+            appLine += "  ·  " + noIngredientCount + " sans ingrédient";
+        }
         if (doneCount > 0) {
             appLine += "  ·  " + doneCount + (doneCount > 1 ? " terminées" : " terminée");
         }
@@ -427,12 +439,20 @@ public class BackupActivity extends Screen {
         for (int i = 0; i < files.size(); i++) {
             if (files.get(i).lastModified() < limit) oldCount++;
         }
+        long limit7 = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L;
+        int old7Count = 0;
+        for (int i = 0; i < files.size(); i++) {
+            if (files.get(i).lastModified() < limit7) old7Count++;
+        }
         SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
         StringBuilder text = new StringBuilder();
         text.append(files.size()).append(files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
                 .append("  ·  ").append(size(total)).append(" au total");
         if (oldCount > 0) {
             text.append("  ·  dont ").append(oldCount).append(" de plus de 30 jours");
+        }
+        if (old7Count > 0) {
+            text.append("  ·  dont ").append(old7Count).append(" de plus de 7 jours");
         }
         text.append("\nDernière : ").append(format.format(new Date(newest)))
                 .append("  ·  ").append(files.get(0).getName())
@@ -705,6 +725,17 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-sans-etape-", "sans étape", "Aucune recette sans étape",
                 "Toutes les recettes ont au moins une étape.", chosen);
+    }
+
+    private void exportNoIngredient() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.ingredients.isEmpty()) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-ingredient-", "sans ingrédient", "Aucune recette sans ingrédient",
+                "Toutes les recettes ont au moins un ingrédient.", chosen);
     }
 
     private void exportWithSteps() {

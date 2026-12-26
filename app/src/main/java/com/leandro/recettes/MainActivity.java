@@ -1134,6 +1134,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             int longCount = 0;
             int noCategoryCount = 0;
             int withDone = 0;
+            int noStepCount = 0;
             for (int i = 0; i < shown.size(); i++) {
                 Recipe r = shown.get(i);
                 if (r.photo != null && r.photo.length() > 0) withPhoto++;
@@ -1141,6 +1142,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 if (creatorOf(r).length() > 0) withCreator++;
                 if (r.favorite) withFavorite++;
                 if (hasDoneSteps(r)) withDone++;
+                if (r.steps.isEmpty()) noStepCount++;
                 int time = totalTime(r);
                 if (time > 0 && time <= 30) quickCount++;
                 if (time > 60) longCount++;
@@ -1155,6 +1157,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (longCount > 0) label += "  ·  " + longCount + (longCount > 1 ? " longues" : " longue");
             if (noCategoryCount > 0) label += "  ·  " + noCategoryCount + " sans catégorie";
             if (withDone > 0) label += "  ·  " + withDone + " avec étapes faites";
+            if (noStepCount > 0) label += "  ·  " + noStepCount + " sans étape";
             int hidden = recipes.size() - count;
             if (hidden > 0) label += "  ·  " + hidden + (hidden > 1 ? " masquées" : " masquée");
             countLabel.setText(label);
