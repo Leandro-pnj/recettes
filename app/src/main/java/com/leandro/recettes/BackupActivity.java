@@ -193,6 +193,41 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportNoIngredient, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportInProgress = Ui.button(this, "Exporter les recettes en cours", false);
+        exportInProgress.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportInProgress();
+            }
+        });
+        content.addView(exportInProgress, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNeverModified = Ui.button(this, "Exporter les recettes jamais modifiées", false);
+        exportNeverModified.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNeverModified();
+            }
+        });
+        content.addView(exportNeverModified, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportChecked = Ui.button(this, "Exporter les recettes avec ingrédients cochés", false);
+        exportChecked.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportChecked();
+            }
+        });
+        content.addView(exportChecked, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportPortions = Ui.button(this, "Exporter les recettes avec portions", false);
+        exportPortions.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportPortions();
+            }
+        });
+        content.addView(exportPortions, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportCooking = Ui.button(this, "Exporter les recettes avec cuisson", false);
+        exportCooking.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportCooking();
+            }
+        });
+        content.addView(exportCooking, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -746,6 +781,69 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-avec-etape-", "avec étape", "Aucune recette avec étape",
                 "Aucune recette n'a d'étape enregistrée.", chosen);
+    }
+
+    private void exportInProgress() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.steps.isEmpty() || allStepsDone(r)) continue;
+            if (!doneStepTexts(r).isEmpty()) chosen.add(r);
+        }
+        exportSubset("Recettes-en-cours-", "en cours", "Aucune recette en cours",
+                "Aucune recette n'a des étapes faites sans être terminée.", chosen);
+    }
+
+    private void exportNeverModified() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.updated <= 0) chosen.add(r);
+        }
+        exportSubset("Recettes-jamais-modifiees-", "jamais modifiée(s)", "Aucune recette jamais modifiée",
+                "Toutes les recettes ont déjà été modifiées après leur ajout.", chosen);
+    }
+
+    private void exportChecked() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            String raw = getSharedPreferences("coches", MODE_PRIVATE).getString(r.id, "");
+            if (raw.length() == 0) continue;
+            try {
+                JSONArray a = new JSONArray(raw);
+                if (a.length() > 0) chosen.add(r);
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        exportSubset("Recettes-coches-", "avec ingrédients cochés", "Aucune recette avec ingrédients cochés",
+                "Aucune recette n'a d'ingrédients cochés enregistrés.", chosen);
+    }
+
+    private void exportPortions() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.servings > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-portions-", "avec portions", "Aucune recette avec portions",
+                "Aucune recette n'a de nombre de portions renseigné.", chosen);
+    }
+
+    private void exportCooking() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.cookMinutes > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-cuisson-", "avec temps de cuisson", "Aucune recette avec cuisson",
+                "Aucune recette n'a de temps de cuisson renseigné.", chosen);
     }
 
     private ArrayList<String> doneStepTexts(Recipe r) {
