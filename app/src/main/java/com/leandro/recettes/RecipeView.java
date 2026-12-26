@@ -1671,6 +1671,19 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(copyDoneSteps);
+                    TextView shareDoneSteps = Ui.link(c, "Partager les étapes faites");
+                    shareDoneSteps.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            StringBuilder doneShare = new StringBuilder();
+                            for (int i = 0; i < recipe.steps.size(); i++) {
+                                if (!doneSteps.contains(i)) continue;
+                                if (doneShare.length() > 0) doneShare.append("\n");
+                                doneShare.append(i + 1).append(". ").append(recipe.steps.get(i));
+                            }
+                            shareText(recipe.title + "\n\n" + doneShare.toString(), "Partager les étapes faites");
+                        }
+                    });
+                    content.addView(shareDoneSteps);
                     TextView speakDoneSteps = Ui.link(c, "Lire les étapes faites à voix haute");
                     speakDoneSteps.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {

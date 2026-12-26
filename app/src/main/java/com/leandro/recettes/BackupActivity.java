@@ -163,6 +163,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportVeryQuick, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoSteps = Ui.button(this, "Exporter les recettes sans étape", false);
+        exportNoSteps.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoSteps();
+            }
+        });
+        content.addView(exportNoSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -225,6 +232,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(deleteOld, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView deleteRecent = Ui.link(this, "Supprimer les sauvegardes de plus de 7 jours");
+        deleteRecent.setTextColor(Ui.GREY);
+        deleteRecent.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteRecent();
+            }
+        });
+        content.addView(deleteRecent, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView deleteVeryOld = Ui.link(this, "Supprimer les sauvegardes de plus de 90 jours");
         deleteVeryOld.setTextColor(Ui.GREY);
         deleteVeryOld.setOnClickListener(new View.OnClickListener() {
@@ -331,10 +346,12 @@ public class BackupActivity extends Screen {
         }
         int favoriteCount = 0;
         int noteCount = 0;
+        int noStepCount = 0;
         ArrayList<String> creators = new ArrayList<String>();
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
+            if (r.steps.isEmpty()) noStepCount++;
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() == 0) continue;
             boolean known = false;
@@ -356,6 +373,9 @@ public class BackupActivity extends Screen {
         }
         if (creators.size() > 0) {
             appLine += "  ·  " + creators.size() + (creators.size() > 1 ? " créateurs" : " créateur");
+        }
+        if (noStepCount > 0) {
+            appLine += "  ·  " + noStepCount + " sans étape";
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -637,6 +657,17 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-15-min-", "de 15 minutes ou moins", "Aucune recette de 15 minutes ou moins",
                 "Aucune recette n'a un temps total de 15 minutes ou moins.", chosen);
+    }
+
+    private void exportNoSteps() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.steps.isEmpty()) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-etape-", "sans étape", "Aucune recette sans étape",
+                "Toutes les recettes ont au moins une étape.", chosen);
     }
 
     private ArrayList<File> backups() {
@@ -1210,6 +1241,36 @@ public class BackupActivity extends Screen {
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les vieilles sauvegardes ?")
                 .setMessage(old.size() + " fichier(s) de plus de 30 jours seront supprimés de Téléchargements.\n\n"
+                        + "Les recettes de l'application ne sont pas modifiées.")
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int deleted = 0;
+                        for (int i = 0; i < old.size(); i++) {
+                            if (old.get(i).delete()) deleted++;
+                        }
+                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        updateSummary();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmDeleteRecent() {
+        final ArrayList<File> old = new ArrayList<File>();
+        long limit = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L;
+        ArrayList<File> files = backups();
+        for (int i = 0; i < files.size(); i++) {
+            if (files.get(i).lastModified() < limit) old.add(files.get(i));
+        }
+        if (old.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde ancienne",
+                    "Aucune sauvegarde ne date de plus de 7 jours.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les sauvegardes de plus de 7 jours ?")
+                .setMessage(old.size() + " fichier(s) de plus de 7 jours seront supprimés de Téléchargements.\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {

@@ -270,6 +270,14 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copySummaryLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareSummaryLink = Ui.link(this, "Partager le résumé");
+        shareSummaryLink.setTextColor(Ui.GREY);
+        shareSummaryLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shareSummary();
+            }
+        });
+        content.addView(shareSummaryLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         if (recipe.created > 0) {
             content.addView(Ui.text(this, "Ajoutée le "
                     + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)), 16, Ui.GREY),
@@ -498,6 +506,24 @@ public class RecipeSettingsActivity extends Screen {
                 .append("  ·  ").append(stepCount).append(stepCount > 1 ? " étapes" : " étape");
         Ui.copy(this, text.toString());
         Ui.message(this, "Résumé copié", "Le résumé est dans le presse-papiers.");
+    }
+
+    private void shareSummary() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title);
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("\nRecette de @").append(recipe.creator);
+        }
+        String details = summaryText(recipe);
+        if (details.length() > 0) text.append("\n").append(details);
+        int ingredientCount = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) ingredientCount++;
+        }
+        int stepCount = recipe.steps.size();
+        text.append("\n").append(ingredientCount).append(ingredientCount > 1 ? " ingrédients" : " ingrédient")
+                .append("  ·  ").append(stepCount).append(stepCount > 1 ? " étapes" : " étape");
+        shareText(text.toString(), "Partager le résumé");
     }
 
     private void duplicateRecipe() {
