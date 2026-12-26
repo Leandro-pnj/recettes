@@ -126,6 +126,22 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(deleteAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView deleteOld = Ui.link(this, "Supprimer les vieilles sauvegardes");
+        deleteOld.setTextColor(Ui.GREY);
+        deleteOld.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteOld();
+            }
+        });
+        content.addView(deleteOld, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView compare = Ui.link(this, "Comparer une sauvegarde");
+        compare.setTextColor(Ui.GREY);
+        compare.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCompare();
+            }
+        });
+        content.addView(compare, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView verify = Ui.link(this, "Vérifier une sauvegarde");
         verify.setTextColor(Ui.GREY);
         verify.setOnClickListener(new View.OnClickListener() {
@@ -166,8 +182,15 @@ public class BackupActivity extends Screen {
                 photoCount++;
             }
         }
+        int favoriteCount = 0;
+        for (Recipe r : all) {
+            if (r.favorite) favoriteCount++;
+        }
         String appLine = "Dans l'application : " + all.size() + (all.size() > 1 ? " recettes" : " recette")
                 + "  ·  " + photoCount + (photoCount > 1 ? " photos" : " photo");
+        if (favoriteCount > 0) {
+            appLine += "  ·  " + favoriteCount + (favoriteCount > 1 ? " favorites" : " favorite");
+        }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
             summary.setText("Aucune sauvegarde dans Téléchargements\n" + appLine);
@@ -317,6 +340,7 @@ public class BackupActivity extends Screen {
         int recipes;
         int photos;
         List<String> titles = new ArrayList<String>();
+        List<String> ids = new ArrayList<String>();
     }
 
     private static String titlesText(List<String> titles) {
@@ -357,7 +381,10 @@ public class BackupActivity extends Screen {
         BackupInfo info = new BackupInfo();
         info.recipes = list.size();
         info.photos = photos;
-        for (Recipe r : list) info.titles.add(r.title);
+        for (Recipe r : list) {
+            info.titles.add(r.title);
+            info.ids.add(r.id);
+        }
         return info;
     }
 
@@ -736,6 +763,84 @@ public class BackupActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void confirmDeleteOld() {
+        final ArrayList<File> old = new ArrayList<File>();
+        long limit = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L;
+        ArrayList<File> files = backups();
+        for (int i = 0; i < files.size(); i++) {
+            if (files.get(i).lastModified() < limit) old.add(files.get(i));
+        }
+        if (old.isEmpty()) {
+            Ui.message(this, "Aucune vieille sauvegarde",
+                    "Aucune sauvegarde ne date de plus de 30 jours.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les vieilles sauvegardes ?")
+                .setMessage(old.size() + " fichier(s) de plus de 30 jours seront supprimés de Téléchargements.\n\n"
+                        + "Les recettes de l'application ne sont pas modifiées.")
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int deleted = 0;
+                        for (int i = 0; i < old.size(); i++) {
+                            if (old.get(i).delete()) deleted++;
+                        }
+                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        updateSummary();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void chooseCompare() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Comparer quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        compareBackup(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void compareBackup(File file) {
+        final BackupInfo info;
+        try {
+            info = readBackup(file);
+        } catch (Exception e) {
+            Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
+            return;
+        }
+        List<Recipe> current = Store.all(this);
+        ArrayList<String> currentIds = new ArrayList<String>();
+        ArrayList<String> currentTitles = new ArrayList<String>();
+        for (Recipe r : current) {
+            currentIds.add(r.id);
+            currentTitles.add(r.title == null ? "" : r.title.trim().toLowerCase(Locale.FRENCH));
+        }
+        int existing = 0;
+        for (int i = 0; i < info.recipes; i++) {
+            String id = i < info.ids.size() ? info.ids.get(i) : "";
+            String title = i < info.titles.size() && info.titles.get(i) != null
+                    ? info.titles.get(i).trim().toLowerCase(Locale.FRENCH) : "";
+            if (id.length() > 0 && currentIds.contains(id)) existing++;
+            else if (title.length() > 0 && currentTitles.contains(title)) existing++;
+        }
+        int fresh = info.recipes - existing;
+        Ui.message(this, "Comparaison de la sauvegarde",
+                "Sauvegarde : " + file.getName() + "\n\n"
+                        + info.recipes + " recette(s) dans la sauvegarde.\n"
+                        + existing + " déjà dans l'application.\n"
+                        + fresh + " nouvelle(s).");
     }
 
     private void pickOtherFile() {

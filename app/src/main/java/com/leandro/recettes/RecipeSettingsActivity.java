@@ -1,8 +1,10 @@
 package com.leandro.recettes;
 
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -47,6 +49,10 @@ public class RecipeSettingsActivity extends Screen {
         content.addView(Ui.text(this, ingredientCount + (ingredientCount > 1 ? " ingrédients" : " ingrédient")
                 + "  ·  " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        if (recipe.note != null && recipe.note.length() > 0) {
+            content.addView(Ui.text(this, "Note", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+            content.addView(Ui.text(this, recipe.note, 17, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        }
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
         link = Ui.field(this, "https://vm.tiktok.com/...", false);
@@ -85,6 +91,13 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        Button openLink = Ui.button(this, "Ouvrir le lien", false);
+        openLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openLink();
+            }
+        });
+        content.addView(openLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         direct = new Switch(this);
         direct.setText("Directement ouvrir dans TikTok");
@@ -195,6 +208,22 @@ public class RecipeSettingsActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void openLink() {
+        String value = link == null ? "" : link.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun lien à ouvrir", "Collez d'abord un lien TikTok dans le champ.");
+            return;
+        }
+        if (!value.startsWith("http://") && !value.startsWith("https://")) value = "https://" + value;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(value)));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Ouverture impossible", "Aucune application ne peut ouvrir ce lien.");
+        } catch (Exception e) {
+            Ui.message(this, "Ouverture impossible", "Ce lien n'est pas valide.");
+        }
     }
 
     private void askLink() {
