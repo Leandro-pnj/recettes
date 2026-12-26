@@ -193,6 +193,75 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyIngredientsLink = Ui.link(this, "Copier les ingrédients");
+        copyIngredientsLink.setTextColor(Ui.GREY);
+        copyIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsIngredientsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Ingrédients copiés", "Les ingrédients sont dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyStepsLink = Ui.link(this, "Copier les étapes");
+        copyStepsLink.setTextColor(Ui.GREY);
+        copyStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucune étape", "Cette recette n'a aucune étape.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Étapes copiées", "Les étapes sont dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareIngredientsLink = Ui.link(this, "Partager les ingrédients");
+        shareIngredientsLink.setTextColor(Ui.GREY);
+        shareIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsIngredientsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+                } else {
+                    shareText(recipe.title + "\n\n" + value, "Partager les ingrédients");
+                }
+            }
+        });
+        content.addView(shareIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareStepsLink = Ui.link(this, "Partager les étapes");
+        shareStepsLink.setTextColor(Ui.GREY);
+        shareStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucune étape", "Cette recette n'a aucune étape.");
+                } else {
+                    shareText(recipe.title + "\n\n" + value, "Partager les étapes");
+                }
+            }
+        });
+        content.addView(shareStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyDetailsLink = Ui.link(this, "Copier les détails");
+        copyDetailsLink.setTextColor(Ui.GREY);
+        copyDetailsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = summaryText(recipe);
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun détail",
+                            "Cette recette n'a ni portions, ni temps, ni catégorie.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Détails copiés", "Les détails sont dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyDetailsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copySummaryLink = Ui.link(this, "Copier le résumé");
         copySummaryLink.setTextColor(Ui.GREY);
         copySummaryLink.setOnClickListener(new View.OnClickListener() {
@@ -392,6 +461,24 @@ public class RecipeSettingsActivity extends Screen {
             summary.append("Catégorie : ").append(r.category);
         }
         return summary.toString();
+    }
+
+    private String settingsIngredientsText() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) text.append(s).append("\n");
+            else text.append("- ").append(s).append("\n");
+        }
+        return text.toString().trim();
+    }
+
+    private String settingsStepsText() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            text.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+        }
+        return text.toString().trim();
     }
 
     private void copySummary() {
