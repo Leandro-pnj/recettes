@@ -108,6 +108,12 @@ public class RecipeSettingsActivity extends Screen {
         content.addView(Ui.text(this, ingredientCount + (ingredientCount > 1 ? " ingrédients" : " ingrédient")
                 + "  ·  " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        if (stepCount > 0) {
+            int doneCount = settingsDoneStepsCount();
+            String doneLine = doneCount == 0 ? "Aucune étape faite sur " + stepCount
+                    : doneCount + (doneCount > 1 ? " étapes faites sur " : " étape faite sur ") + stepCount;
+            content.addView(Ui.text(this, doneLine, 15, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        }
         final TextView favoriteLink = Ui.link(this, "Favori : " + (recipe.favorite ? "oui" : "non"));
         favoriteLink.setTextColor(Ui.GREY);
         favoriteLink.setOnClickListener(new View.OnClickListener() {
@@ -273,6 +279,58 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(shareStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyRemainingStepsLink = Ui.link(this, "Copier les étapes restantes");
+        copyRemainingStepsLink.setTextColor(Ui.GREY);
+        copyRemainingStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsRemainingStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Toutes les étapes sont faites",
+                            "Aucune étape restante dans cette recette.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Étapes restantes copiées",
+                            "Les étapes restantes sont dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyRemainingStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareDoneStepsLink = Ui.link(this, "Partager les étapes faites");
+        shareDoneStepsLink.setTextColor(Ui.GREY);
+        shareDoneStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsDoneStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucune étape faite",
+                            "Aucune étape de cette recette n'est marquée comme faite.");
+                } else {
+                    shareText(recipe.title + "\n\n" + value, "Partager les étapes faites");
+                }
+            }
+        });
+        content.addView(shareDoneStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareRemainingStepsLink = Ui.link(this, "Partager les étapes restantes");
+        shareRemainingStepsLink.setTextColor(Ui.GREY);
+        shareRemainingStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsRemainingStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Toutes les étapes sont faites",
+                            "Aucune étape restante dans cette recette.");
+                } else {
+                    shareText(recipe.title + "\n\n" + value, "Partager les étapes restantes");
+                }
+            }
+        });
+        content.addView(shareRemainingStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareTitleLink = Ui.link(this, "Partager le titre");
+        shareTitleLink.setTextColor(Ui.GREY);
+        shareTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shareText(recipe.title, "Partager le titre");
+            }
+        });
+        content.addView(shareTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copyDetailsLink = Ui.link(this, "Copier les détails");
         copyDetailsLink.setTextColor(Ui.GREY);
         copyDetailsLink.setOnClickListener(new View.OnClickListener() {
@@ -535,6 +593,57 @@ public class RecipeSettingsActivity extends Screen {
                 }
             }
             if (!isDone) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(i + 1).append(". ").append(step);
+        }
+        return text.toString();
+    }
+
+    private int settingsDoneStepsCount() {
+        String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(recipe.id, "");
+        if (raw.length() == 0) return 0;
+        JSONArray a;
+        try {
+            a = new JSONArray(raw);
+        } catch (Exception e) {
+            return 0;
+        }
+        int count = 0;
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            String step = recipe.steps.get(i);
+            for (int j = 0; j < a.length(); j++) {
+                if (step.equals(a.optString(j, ""))) {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
+    private String settingsRemainingStepsText() {
+        String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(recipe.id, "");
+        JSONArray a = null;
+        if (raw.length() > 0) {
+            try {
+                a = new JSONArray(raw);
+            } catch (Exception e) {
+                a = null;
+            }
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            String step = recipe.steps.get(i);
+            boolean isDone = false;
+            if (a != null) {
+                for (int j = 0; j < a.length(); j++) {
+                    if (step.equals(a.optString(j, ""))) {
+                        isDone = true;
+                        break;
+                    }
+                }
+            }
+            if (isDone) continue;
             if (text.length() > 0) text.append("\n");
             text.append(i + 1).append(". ").append(step);
         }
