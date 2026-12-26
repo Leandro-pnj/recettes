@@ -39,8 +39,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -90,6 +92,7 @@ final class RecipeView extends LinearLayout {
     private TextView speakRemaining;
     private TextView speakRemainingSlow;
     private TextView speakChecked;
+    private TextView speakCheckedSlow;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingSpeech;
@@ -688,6 +691,7 @@ final class RecipeView extends LinearLayout {
         speakRemaining = null;
         speakRemainingSlow = null;
         speakChecked = null;
+        speakCheckedSlow = null;
         if (recipe.ingredients.isEmpty()) return;
         TextView copy = Ui.link(getContext(), "Copier la liste des ingrédients");
         copy.setOnClickListener(new OnClickListener() {
@@ -810,6 +814,19 @@ final class RecipeView extends LinearLayout {
         });
         content.addView(speakChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         speakChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        speakCheckedSlow = Ui.link(getContext(), "Lire les ingrédients cochés lentement");
+        speakCheckedSlow.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                String text = checkedIngredientsSpeechText();
+                if (text.length() == 0) {
+                    Toast.makeText(getContext(), "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+                } else {
+                    speakSlow(text);
+                }
+            }
+        });
+        content.addView(speakCheckedSlow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        speakCheckedSlow.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
     }
 
     private String checkedIngredientsSpeechText() {
@@ -1516,6 +1533,42 @@ final class RecipeView extends LinearLayout {
                 .show();
     }
 
+    private void chooseDoneFromStep(final boolean share) {
+        final List<Integer> done = new ArrayList<Integer>();
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            if (doneSteps.contains(i)) done.add(i);
+        }
+        if (done.isEmpty()) return;
+        CharSequence[] items = new CharSequence[done.size()];
+        for (int k = 0; k < done.size(); k++) {
+            int i = done.get(k);
+            String s = recipe.steps.get(i);
+            if (s.length() > 60) s = s.substring(0, 60) + "…";
+            items[k] = (i + 1) + ".  " + s;
+        }
+        new AlertDialog.Builder(getContext())
+                .setTitle(share ? "Partager depuis une étape" : "Copier depuis une étape")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int from = done.get(which);
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = from; i < recipe.steps.size(); i++) {
+                            if (!doneSteps.contains(i)) continue;
+                            if (sb.length() > 0) sb.append("\n");
+                            sb.append(i + 1).append(". ").append(recipe.steps.get(i));
+                        }
+                        if (share) {
+                            shareText(recipe.title + "\n\n" + sb.toString(), "Partager les étapes faites");
+                        } else {
+                            Ui.copy(getContext(), sb.toString());
+                            Toast.makeText(getContext(), "Étapes faites copiées", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
     void restore(int page, boolean showAll, HashSet<Integer> checked) {
         this.page = page;
         this.showAll = showAll;
@@ -1732,6 +1785,20 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(slowDoneSteps);
+                    TextView shareDoneFrom = Ui.link(c, "Partager les étapes faites depuis une étape");
+                    shareDoneFrom.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            chooseDoneFromStep(true);
+                        }
+                    });
+                    content.addView(shareDoneFrom);
+                    TextView copyDoneFrom = Ui.link(c, "Copier les étapes faites depuis une étape");
+                    copyDoneFrom.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            chooseDoneFromStep(false);
+                        }
+                    });
+                    content.addView(copyDoneFrom);
                     TextView resetDoneSteps = Ui.link(c, "Réinitialiser les étapes faites");
                     resetDoneSteps.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {
@@ -1765,6 +1832,20 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(shareRestAll);
+                    StringBuilder restSpeech = new StringBuilder();
+                    for (int i = 0; i < recipe.steps.size(); i++) {
+                        if (doneSteps.contains(i)) continue;
+                        if (restSpeech.length() > 0) restSpeech.append(". ");
+                        restSpeech.append("Étape ").append(i + 1).append(". ").append(recipe.steps.get(i));
+                    }
+                    final String restSpeechText = restSpeech.toString();
+                    TextView speakRestAll = Ui.link(c, "Lire les étapes restantes à voix haute");
+                    speakRestAll.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            toggleSpeak(restSpeechText, "Lire les étapes restantes à voix haute");
+                        }
+                    });
+                    content.addView(speakRestAll);
                     TextView markAllDone = Ui.link(c, "Marquer toutes les étapes comme faites");
                     markAllDone.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {
@@ -2035,6 +2116,13 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(speakPrev);
+                    TextView slowPrev = Ui.link(c, "Lire l'étape précédente lentement");
+                    slowPrev.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            speakSlow(previousStep);
+                        }
+                    });
+                    content.addView(slowPrev);
                     final String prevShared = withVideo(recipe.title + "\nÉtape " + (page - 1) + "/" + total + "\n" + previousStep);
                     TextView sharePrevStep = Ui.link(c, "Partager l'étape précédente");
                     sharePrevStep.setOnClickListener(new OnClickListener() {
@@ -2302,6 +2390,9 @@ final class RecipeView extends LinearLayout {
         }
         if (speakChecked != null) {
             speakChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        }
+        if (speakCheckedSlow != null) {
+            speakCheckedSlow.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
         }
         if (hideChecked != null) {
             hideChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
