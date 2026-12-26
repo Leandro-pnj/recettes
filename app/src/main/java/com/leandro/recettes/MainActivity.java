@@ -172,7 +172,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 6;
+                sortMode = (sortMode + 1) % 7;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -352,6 +352,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 3) return "Tri : catégorie";
         if (sortMode == 4) return "Tri : modifiées";
         if (sortMode == 5) return "Tri : rapides";
+        if (sortMode == 6) return "Tri : créateur";
         return "Tri : récentes";
     }
 
@@ -692,7 +693,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         Collections.sort(shown, order());
         adapter.notifyDataSetChanged();
         int count = shown.size();
-        if (countLabel != null) countLabel.setText(count + (count > 1 ? " recettes" : " recette"));
+        if (countLabel != null) {
+            int withPhoto = 0;
+            for (int i = 0; i < shown.size(); i++) {
+                Recipe r = shown.get(i);
+                if (r.photo != null && r.photo.length() > 0) withPhoto++;
+            }
+            String label = count + (count > 1 ? " recettes" : " recette");
+            if (withPhoto > 0) label += "  ·  " + withPhoto + " avec photo";
+            countLabel.setText(label);
+        }
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
         if (quickLabel != null) quickLabel.setText(quickText());
         if (photoLabel != null) photoLabel.setText(photoText());
@@ -774,6 +784,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     if (ta == 0 && tb > 0) return 1;
                     if (tb == 0 && ta > 0) return -1;
                     if (ta != tb) return ta < tb ? -1 : 1;
+                } else if (mode == 6) {
+                    String ca = plain(creatorOf(a));
+                    String cb = plain(creatorOf(b));
+                    if (ca.length() == 0 && cb.length() > 0) return 1;
+                    if (ca.length() > 0 && cb.length() == 0) return -1;
+                    int c = ca.compareTo(cb);
+                    if (c != 0) return c;
+                    c = plain(a.title).compareTo(plain(b.title));
+                    if (c != 0) return c;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -917,7 +936,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void menu(final Recipe r) {
         String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Tout voir", "Partager", "Copier les ingrédients", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        String[] choices = {favorite, "Tout voir", "Partager", "Copier les ingrédients", "Copier le titre", "Changer la catégorie", "Changer le créateur", "Copier la recette", "Copier le résumé", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
                 .setItems(choices, new DialogInterface.OnClickListener() {
@@ -936,11 +955,17 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         } else if (which == 5) {
                             chooseCategory(r);
                         } else if (which == 6) {
-                            duplicate(r);
+                            chooseCreator(r);
                         } else if (which == 7) {
+                            copyFullRecipe(r);
+                        } else if (which == 8) {
+                            copySummary(r);
+                        } else if (which == 9) {
+                            duplicate(r);
+                        } else if (which == 10) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 8) {
+                        } else if (which == 11) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
@@ -949,6 +974,66 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     }
                 })
                 .show();
+    }
+
+    private void copyFullRecipe(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        text.append(r.title).append("\n\n");
+        if (r.creator != null && r.creator.length() > 0) {
+            text.append("Recette de @").append(r.creator).append("\n\n");
+        }
+        StringBuilder details = new StringBuilder();
+        if (r.servings > 0) {
+            details.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+        }
+        if (r.prepMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Préparation : ").append(r.prepMinutes).append(" min");
+        }
+        if (r.cookMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Cuisson : ").append(r.cookMinutes).append(" min");
+        }
+        if (r.category != null && r.category.length() > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Catégorie : ").append(r.category);
+        }
+        if (details.length() > 0) text.append(details).append("\n\n");
+        if (!r.ingredients.isEmpty()) {
+            text.append("Ingrédients :\n");
+            for (int i = 0; i < r.ingredients.size(); i++) {
+                String s = r.ingredients.get(i);
+                if (s.endsWith(":")) text.append(s).append("\n");
+                else text.append("- ").append(s).append("\n");
+            }
+            text.append("\n");
+        }
+        if (!r.steps.isEmpty()) {
+            text.append("Étapes :\n");
+            for (int i = 0; i < r.steps.size(); i++) {
+                text.append(i + 1).append(". ").append(r.steps.get(i)).append("\n");
+            }
+        }
+        if (r.link.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Vidéo : ").append(r.link);
+        }
+        if (r.note.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Note : ").append(r.note);
+        }
+        Ui.copy(this, text.toString().trim());
+        Toast.makeText(this, "Recette copiée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copySummary(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        text.append(r.title).append("\n").append(recipeSummary(r));
+        if (totalTime(r) > 0) text.append("  ·  ").append(totalTime(r)).append(" min");
+        if (r.category != null && r.category.length() > 0) text.append("  ·  ").append(r.category);
+        if (r.creator != null && r.creator.length() > 0) text.append("  ·  @").append(r.creator);
+        Ui.copy(this, text.toString());
+        Toast.makeText(this, "Résumé copié", Toast.LENGTH_SHORT).show();
     }
 
     private void copyIngredients(Recipe r) {
@@ -970,6 +1055,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private void shareRecipe(Recipe r) {
         StringBuilder text = new StringBuilder();
         text.append(r.title).append("\n\n");
+        if (r.creator != null && r.creator.length() > 0) {
+            text.append("Recette de @").append(r.creator).append("\n\n");
+        }
         StringBuilder details = new StringBuilder();
         if (r.servings > 0) {
             details.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
@@ -1053,6 +1141,34 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void chooseCreator(final Recipe r) {
+        final EditText field = Ui.field(this, "Nom du créateur", false);
+        field.setText(r.creator == null ? "" : r.creator);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Changer le créateur")
+                .setView(field)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = field.getText().toString().trim();
+                if (name.startsWith("@")) name = name.substring(1).trim();
+                Recipe currentRecipe = Store.get(MainActivity.this, r.id);
+                if (currentRecipe != null) {
+                    currentRecipe.creator = name;
+                    if (!Store.save(MainActivity.this, currentRecipe)) {
+                        Ui.message(MainActivity.this, "Enregistrement impossible",
+                                "La mémoire de la tablette est peut-être pleine.");
+                    }
+                }
+                dialog.dismiss();
+                reload();
+            }
+        });
     }
 
     private void toggleFavorite(Recipe r) {
