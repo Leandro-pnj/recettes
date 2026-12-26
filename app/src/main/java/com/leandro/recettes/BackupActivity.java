@@ -58,6 +58,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportText, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportFavorites = Ui.button(this, "Exporter les favoris seulement", false);
+        exportFavorites.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportFavorites();
+            }
+        });
+        content.addView(exportFavorites, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -172,11 +179,14 @@ public class BackupActivity extends Screen {
     }
 
     private File writeBackup(String prefix) throws Exception {
+        return writeBackup(prefix, Store.all(this));
+    }
+
+    private File writeBackup(String prefix, List<Recipe> all) throws Exception {
         File dir = downloads();
         dir.mkdirs();
         String name = prefix + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".zip";
         File out = new File(dir, name);
-        List<Recipe> all = Store.all(this);
         ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(out));
         try {
             zip.putNextEntry(new ZipEntry("recipes.json"));
@@ -209,6 +219,25 @@ public class BackupActivity extends Screen {
             File out = writeBackup(EXPORT_PREFIX);
             List<Recipe> all = Store.all(this);
             status.setText(all.size() + " recette(s) enregistrée(s) dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
+    }
+
+    private void exportFavorites() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> favorites = new ArrayList<Recipe>();
+        for (Recipe r : all) {
+            if (r.favorite) favorites.add(r);
+        }
+        if (favorites.isEmpty()) {
+            Ui.message(this, "Aucun favori", "Ajoutez d'abord des recettes aux favoris.");
+            return;
+        }
+        try {
+            File out = writeBackup("Recettes-favoris-", favorites);
+            status.setText(favorites.size() + " recette(s) favorite(s) exportée(s) dans :\nTéléchargements / " + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }

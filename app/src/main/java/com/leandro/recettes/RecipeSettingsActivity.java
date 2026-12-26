@@ -32,6 +32,15 @@ public class RecipeSettingsActivity extends Screen {
         link = Ui.field(this, "https://vm.tiktok.com/...", false);
         link.setText(recipe.link);
         content.addView(link, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        TextView clearLink = Ui.link(this, "Effacer le lien");
+        clearLink.setTextColor(Ui.GREY);
+        clearLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                link.setText("");
+                link.requestFocus();
+            }
+        });
+        content.addView(clearLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         Button paste = Ui.button(this, "Coller", false);
         paste.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {

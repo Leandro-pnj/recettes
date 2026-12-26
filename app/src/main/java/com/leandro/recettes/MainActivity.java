@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -578,7 +579,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void menu(final Recipe r) {
         String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Tout voir", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        String[] choices = {favorite, "Tout voir", "Partager", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
                 .setItems(choices, new DialogInterface.OnClickListener() {
@@ -588,16 +589,18 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         } else if (which == 1) {
                             openAll(r);
                         } else if (which == 2) {
+                            shareRecipe(r);
+                        } else if (which == 3) {
                             Ui.copy(MainActivity.this, r.title);
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
-                        } else if (which == 3) {
-                            chooseCategory(r);
                         } else if (which == 4) {
-                            duplicate(r);
+                            chooseCategory(r);
                         } else if (which == 5) {
+                            duplicate(r);
+                        } else if (which == 6) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 6) {
+                        } else if (which == 7) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
@@ -606,6 +609,41 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     }
                 })
                 .show();
+    }
+
+    private void shareRecipe(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        text.append(r.title).append("\n\n");
+        if (!r.ingredients.isEmpty()) {
+            text.append("Ingrédients :\n");
+            for (int i = 0; i < r.ingredients.size(); i++) {
+                text.append("- ").append(r.ingredients.get(i)).append("\n");
+            }
+            text.append("\n");
+        }
+        if (!r.steps.isEmpty()) {
+            text.append("Étapes :\n");
+            for (int i = 0; i < r.steps.size(); i++) {
+                text.append(i + 1).append(". ").append(r.steps.get(i)).append("\n");
+            }
+        }
+        if (r.link.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Vidéo : ").append(r.link);
+        }
+        if (r.note.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Note : ").append(r.note);
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, r.title);
+        send.putExtra(Intent.EXTRA_TEXT, text.toString());
+        try {
+            startActivity(Intent.createChooser(send, "Partager la recette"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private void openAll(final Recipe r) {

@@ -7,7 +7,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -144,12 +146,38 @@ public class EditActivity extends Screen {
         content.addView(steps);
         for (String s : recipe.steps) addRow(steps, s, true);
         adder("+ Ajouter une étape", steps, true);
+        TextView clearSteps = Ui.link(this, "Vider les étapes");
+        clearSteps.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearSteps();
+            }
+        });
+        content.addView(clearSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         updateCounts();
 
         heading("Note");
         note = Ui.field(this, "Astuce ou souvenir (facultatif)", true);
         note.setText(recipe.note);
         content.addView(note, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        final TextView clearNote = Ui.link(this, "Effacer la note");
+        clearNote.setVisibility(note.getText().toString().trim().length() > 0 ? View.VISIBLE : View.GONE);
+        note.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            public void afterTextChanged(Editable s) {
+                clearNote.setVisibility(s.toString().trim().length() > 0 ? View.VISIBLE : View.GONE);
+            }
+        });
+        clearNote.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearNote();
+            }
+        });
+        content.addView(clearNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
 
         category = recipe.category == null ? "" : recipe.category;
         heading("Détails");
@@ -274,6 +302,38 @@ public class EditActivity extends Screen {
         box.addView(row, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         updateCounts();
         return e;
+    }
+
+    private void confirmClearSteps() {
+        if (steps == null || steps.getChildCount() == 0) {
+            Ui.message(this, "Aucune étape", "Il n'y a aucune ligne d'étape à vider.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Vider les étapes ?")
+                .setMessage("Toutes les lignes d'étapes seront effacées.")
+                .setPositiveButton("Vider", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        steps.removeAllViews();
+                        updateCounts();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmClearNote() {
+        if (note == null || note.getText().toString().trim().length() == 0) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer la note ?")
+                .setMessage("Le texte de la note sera effacé.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        note.setText("");
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmClearIngredients() {
