@@ -941,6 +941,100 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         Ui.message(this, "Ingrédients cochés", message);
     }
 
+    private void countWordsFromGrid(Recipe r) {
+        int titleWords = wordCount(r.title);
+        int ingredientWords = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            ingredientWords += wordCount(r.ingredients.get(i));
+        }
+        int stepWords = 0;
+        for (int i = 0; i < r.steps.size(); i++) {
+            stepWords += wordCount(r.steps.get(i));
+        }
+        int noteWords = wordCount(r.note);
+        int total = titleWords + ingredientWords + stepWords + noteWords;
+        if (total == 0) {
+            Ui.message(this, "Mots de la recette", "Cette recette n'a aucun mot.");
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(total).append(total > 1 ? " mots en tout" : " mot en tout").append(" :\n");
+        text.append("Titre : ").append(titleWords).append("\n");
+        text.append("Ingrédients : ").append(ingredientWords).append("\n");
+        text.append("Étapes : ").append(stepWords);
+        if (noteWords > 0) text.append("\nNote : ").append(noteWords);
+        Ui.message(this, "Mots de la recette", text.toString());
+    }
+
+    private static int wordCount(String s) {
+        if (s == null) return 0;
+        String trimmed = s.trim();
+        if (trimmed.length() == 0) return 0;
+        return trimmed.split("\\s+").length;
+    }
+
+    private String shoppingListText(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String steps = remainingStepsList(r);
+        if (steps.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Étapes :\n").append(steps).append("\n");
+        }
+        return text.toString().trim();
+    }
+
+    private void copyShoppingListFromGrid(Recipe r) {
+        String value = shoppingListText(r);
+        if (value.length() == 0) {
+            Ui.message(this, "Liste de courses", "Tout est coché et toutes les étapes sont faites.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Liste de courses copiée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareShoppingListFromGrid(Recipe r) {
+        String value = shoppingListText(r);
+        if (value.length() == 0) {
+            Ui.message(this, "Liste de courses", "Tout est coché et toutes les étapes sont faites.");
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager la liste de courses");
+    }
+
+    private void viewDoneStepsFromGrid(Recipe r) {
+        String value = doneStepsList(r);
+        if (value.length() == 0) {
+            Ui.message(this, "Étapes faites", "Aucune étape faite pour cette recette.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes faites")
+                .setMessage(value)
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
+    private void viewRemainingStepsFromGrid(Recipe r) {
+        String value = remainingStepsList(r);
+        if (value.length() == 0) {
+            Ui.message(this, "Étapes restantes", "Toutes les étapes sont faites.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes restantes")
+                .setMessage(value)
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
     private void shareCheckedIngredients(Recipe r) {
         ArrayList<String> checkedList = checkedTexts(r);
         StringBuilder text = new StringBuilder();
@@ -1548,6 +1642,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Copier les ingrédients");
         choices.add("Compter les ingrédients");
         choices.add("Compter les étapes");
+        choices.add("Compter les mots");
+        choices.add("Copier la liste de courses");
+        choices.add("Partager la liste de courses");
         if (!checkedTexts(r).isEmpty()) {
             choices.add("Partager les ingrédients restants");
             choices.add("Copier les ingrédients restants");
@@ -1563,10 +1660,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             choices.add("Copier les étapes faites");
             choices.add("Partager les étapes faites");
             choices.add("Compter les étapes faites");
+            choices.add("Voir les étapes faites");
         }
         if (!r.steps.isEmpty() && countDoneSteps(r) < r.steps.size()) {
             choices.add("Copier les étapes restantes");
             choices.add("Partager les étapes restantes");
+            choices.add("Voir les étapes restantes");
             choices.add("Marquer toutes les étapes comme faites");
         }
         choices.add("Copier la note");
@@ -1624,6 +1723,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             countIngredientsFromGrid(r);
                         } else if (choice.equals("Compter les étapes")) {
                             countStepsFromGrid(r);
+                        } else if (choice.equals("Compter les mots")) {
+                            countWordsFromGrid(r);
+                        } else if (choice.equals("Copier la liste de courses")) {
+                            copyShoppingListFromGrid(r);
+                        } else if (choice.equals("Partager la liste de courses")) {
+                            shareShoppingListFromGrid(r);
                         } else if (choice.equals("Partager les ingrédients restants")) {
                             shareRemainingIngredients(r);
                         } else if (choice.equals("Copier les ingrédients restants")) {
@@ -1648,10 +1753,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             shareDoneStepsFromGrid(r);
                         } else if (choice.equals("Compter les étapes faites")) {
                             showDoneStepsCountFromGrid(r);
+                        } else if (choice.equals("Voir les étapes faites")) {
+                            viewDoneStepsFromGrid(r);
                         } else if (choice.equals("Copier les étapes restantes")) {
                             copyRemainingStepsFromGrid(r);
                         } else if (choice.equals("Partager les étapes restantes")) {
                             shareRemainingStepsFromGrid(r);
+                        } else if (choice.equals("Voir les étapes restantes")) {
+                            viewRemainingStepsFromGrid(r);
                         } else if (choice.equals("Marquer toutes les étapes comme faites")) {
                             markAllDoneFromGrid(r);
                         } else if (choice.equals("Copier la note")) {
