@@ -339,6 +339,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stripBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView noQuantityLink = Ui.link(this, "Ingrédients sans quantité");
+        noQuantityLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showIngredientsWithoutQuantity();
+            }
+        });
+        content.addView(noQuantityLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -401,6 +408,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(unnumberStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView longStepsLink = Ui.link(this, "Étapes très longues");
+        longStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showLongSteps();
+            }
+        });
+        content.addView(longStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView removeStepsDuplicates = Ui.link(this, "Supprimer les étapes en double");
         removeStepsDuplicates.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -485,6 +499,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(categoryValue, Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
+        TextView clearDetailsLink = Ui.link(this, "Effacer les détails");
+        clearDetailsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearDetails();
+            }
+        });
+        content.addView(clearDetailsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 6));
 
         bottom.setVisibility(View.VISIBLE);
         Button cancel = Ui.button(this, "Annuler", false);
@@ -1619,7 +1640,95 @@ public class EditActivity extends Screen {
         String label = ing + (ing > 1 ? " ingrédients" : " ingrédient")
                 + "  ·  " + st + (st > 1 ? " étapes" : " étape");
         if (empty > 0) label += "  ·  " + empty + (empty > 1 ? " lignes vides" : " ligne vide");
+        int sections = countSections(ingredients);
+        if (sections > 0) label += "  ·  " + sections + (sections > 1 ? " sections" : " section");
+        int dups = duplicatesCount();
+        if (dups > 0) label += "  ·  " + dups + (dups > 1 ? " doublons" : " doublon");
         countsLabel.setText(label);
+    }
+
+    private static int countSections(LinearLayout box) {
+        if (box == null) return 0;
+        int sections = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            if (rowText(box.getChildAt(i)).trim().endsWith(":")) sections++;
+        }
+        return sections;
+    }
+
+    private int duplicatesCount() {
+        if (ingredients == null || steps == null) return 0;
+        return duplicateRows().size() + duplicateStepRows().size();
+    }
+
+    private void showLongSteps() {
+        if (steps == null) return;
+        ArrayList<String> longOnes = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0)).getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (s.length() > 300) longOnes.add("Étape " + n + " : " + s.length() + " caractères");
+        }
+        if (longOnes.isEmpty()) {
+            Ui.message(this, "Aucune étape très longue", "Toutes les étapes font 300 caractères ou moins.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < longOnes.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append("- ").append(longOnes.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes très longues")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showIngredientsWithoutQuantity() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            char ch = s.charAt(0);
+            if (ch >= '0' && ch <= '9') continue;
+            items.add("- " + s);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Tous les ingrédients ont une quantité", "Chaque ingrédient commence par un nombre.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients sans quantité")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void confirmClearDetails() {
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer les détails ?")
+                .setMessage("Les portions, la préparation, la cuisson et la catégorie seront effacés.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        servings.setText("");
+                        prepMinutes.setText("");
+                        cookMinutes.setText("");
+                        category = "";
+                        categoryValue.setText(categoryText());
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private static int countEmpty(LinearLayout box) {
