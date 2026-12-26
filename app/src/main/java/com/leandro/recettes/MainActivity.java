@@ -62,6 +62,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView categoryFilterLabel;
     private TextView clearFiltersLabel;
     private String categoryFilter = "";
+    private TextView creatorFilterLabel;
+    private String creatorFilter = "";
+    private TextView resumeLabel;
     private String lastRandomId = "";
     private int sortMode;
     private boolean favoritesOnly;
@@ -81,13 +84,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
         categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
+        creatorFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("crefiltre", "");
         root = new FrameLayout(this);
 
         grid = new GridView(this);
         grid.setNumColumns(columns());
         grid.setHorizontalSpacing(Ui.dp(this, 24));
         grid.setVerticalSpacing(Ui.dp(this, 26));
-        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 206), Ui.dp(this, 28), Ui.dp(this, 100));
+        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 246), Ui.dp(this, 28), Ui.dp(this, 100));
         grid.setClipToPadding(false);
         grid.setSelector(new ColorDrawable(0));
         grid.setVerticalScrollBarEnabled(false);
@@ -97,7 +101,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 if (animating || detail != null) return;
                 Recipe r = shown.get(position);
-                if (r.openDirect && r.link.length() > 0) TikTok.open(MainActivity.this, r.link);
+                if (r.openDirect && r.link.length() > 0) {
+                    rememberOpened(r);
+                    TikTok.open(MainActivity.this, r.link);
+                }
                 else openRecipe((Tile) view, r);
             }
         });
@@ -214,6 +221,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
         });
         statusRow.addView(categoryFilterLabel);
+        creatorFilterLabel = Ui.link(this, creatorFilterText());
+        creatorFilterLabel.setTextSize(15);
+        creatorFilterLabel.setTextColor(Ui.GREY);
+        creatorFilterLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        creatorFilterLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cycleCreatorFilter();
+            }
+        });
+        statusRow.addView(creatorFilterLabel);
         top.addView(statusRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         LinearLayout extraRow = Ui.row(this);
         TextView daily = Ui.link(this, "Recette du jour");
@@ -263,6 +280,41 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         });
         extraRow.addView(undoLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         top.addView(extraRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        LinearLayout listRow = Ui.row(this);
+        resumeLabel = Ui.link(this, "");
+        resumeLabel.setTextSize(14);
+        resumeLabel.setTextColor(Ui.INK);
+        resumeLabel.setSingleLine(true);
+        resumeLabel.setEllipsize(TextUtils.TruncateAt.END);
+        resumeLabel.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        resumeLabel.setVisibility(View.GONE);
+        resumeLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openResume();
+            }
+        });
+        listRow.addView(resumeLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        TextView shareListLabel = Ui.link(this, "Partager la liste");
+        shareListLabel.setTextSize(14);
+        shareListLabel.setTextColor(Ui.GREY);
+        shareListLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        shareListLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shareList();
+            }
+        });
+        listRow.addView(shareListLabel);
+        TextView copyListLabel = Ui.link(this, "Copier la liste");
+        copyListLabel.setTextSize(14);
+        copyListLabel.setTextColor(Ui.GREY);
+        copyListLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        copyListLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyList();
+            }
+        });
+        listRow.addView(copyListLabel);
+        top.addView(listRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         root.addView(top, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.TOP));
 
         setContentView(root);
@@ -350,6 +402,48 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("catfilter", categoryFilter).apply();
     }
 
+    private String creatorOf(Recipe r) {
+        return r.creator == null ? "" : r.creator.trim();
+    }
+
+    private ArrayList<String> creatorOptions() {
+        ArrayList<String> options = new ArrayList<String>();
+        for (int i = 0; i < recipes.size(); i++) {
+            String c = creatorOf(recipes.get(i));
+            if (c.length() == 0) continue;
+            boolean found = false;
+            for (int j = 0; j < options.size(); j++) {
+                if (options.get(j).equalsIgnoreCase(c)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) options.add(c);
+        }
+        return options;
+    }
+
+    private boolean creatorFilterAvailable() {
+        if (creatorFilter.length() == 0) return true;
+        for (int i = 0; i < recipes.size(); i++) {
+            if (creatorOf(recipes.get(i)).equalsIgnoreCase(creatorFilter)) return true;
+        }
+        return false;
+    }
+
+    private String creatorFilterText() {
+        if (creatorFilter.length() == 0) return "Créateur : tous";
+        int count = 0;
+        for (int i = 0; i < recipes.size(); i++) {
+            if (creatorOf(recipes.get(i)).equalsIgnoreCase(creatorFilter)) count++;
+        }
+        return "Créateur : " + creatorFilter + " (" + count + ")";
+    }
+
+    private void saveCreatorFilter() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("crefiltre", creatorFilter).apply();
+    }
+
     private void clearFilters() {
         if (search != null) search.setText("");
         favoritesOnly = false;
@@ -362,6 +456,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         categoryFilter = "";
         saveCategoryFilter();
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
+        creatorFilter = "";
+        saveCreatorFilter();
+        if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
         applyFilter();
     }
 
@@ -378,6 +475,98 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         saveCategoryFilter();
         categoryFilterLabel.setText(categoryFilterText());
         applyFilter();
+    }
+
+    private void cycleCreatorFilter() {
+        ArrayList<String> options = creatorOptions();
+        if (options.isEmpty()) {
+            creatorFilter = "";
+        } else if (creatorFilter.length() == 0) {
+            creatorFilter = options.get(0);
+        } else {
+            int index = -1;
+            for (int i = 0; i < options.size(); i++) {
+                if (options.get(i).equalsIgnoreCase(creatorFilter)) {
+                    index = i;
+                    break;
+                }
+            }
+            creatorFilter = index < 0 || index + 1 >= options.size() ? "" : options.get(index + 1);
+        }
+        saveCreatorFilter();
+        if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
+        applyFilter();
+    }
+
+    private void rememberOpened(Recipe r) {
+        if (r == null || r.id == null || r.id.length() == 0) return;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("derniere", r.id).apply();
+    }
+
+    private void updateResumeLabel() {
+        if (resumeLabel == null) return;
+        String id = getSharedPreferences(PREFS, MODE_PRIVATE).getString("derniere", "");
+        if (id.length() == 0) {
+            resumeLabel.setVisibility(View.GONE);
+            return;
+        }
+        for (int i = 0; i < recipes.size(); i++) {
+            Recipe r = recipes.get(i);
+            if (id.equals(r.id)) {
+                String title = r.title.length() > 20 ? r.title.substring(0, 20) + "…" : r.title;
+                resumeLabel.setText("Reprendre : " + title);
+                resumeLabel.setVisibility(View.VISIBLE);
+                return;
+            }
+        }
+        resumeLabel.setVisibility(View.GONE);
+    }
+
+    private void openResume() {
+        if (animating || detail != null) return;
+        String id = getSharedPreferences(PREFS, MODE_PRIVATE).getString("derniere", "");
+        if (id.length() == 0) return;
+        for (int i = 0; i < recipes.size(); i++) {
+            if (id.equals(recipes.get(i).id)) {
+                openPlain(recipes.get(i));
+                return;
+            }
+        }
+        updateResumeLabel();
+    }
+
+    private String shownListText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < shown.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(i + 1).append(". ").append(shown.get(i).title);
+        }
+        return sb.toString();
+    }
+
+    private void shareList() {
+        if (shown.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Ajoutez une recette ou modifiez les filtres.");
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "Mes recettes");
+        send.putExtra(Intent.EXTRA_TEXT, shownListText());
+        try {
+            startActivity(Intent.createChooser(send, "Partager la liste"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
+    }
+
+    private void copyList() {
+        if (shown.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Ajoutez une recette ou modifiez les filtres.");
+            return;
+        }
+        Ui.copy(this, shownListText());
+        Toast.makeText(this, "Liste copiée", Toast.LENGTH_SHORT).show();
     }
 
     private String favoritesText() {
@@ -402,6 +591,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (choices.isEmpty()) choices.addAll(shown);
         Recipe r = choices.get((int) (Math.random() * choices.size()));
         lastRandomId = r.id;
+        rememberOpened(r);
         if (r.openDirect && r.link.length() > 0) {
             TikTok.open(this, r.link);
             return;
@@ -436,6 +626,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private void openPlain(Recipe r) {
+        rememberOpened(r);
         if (r.openDirect && r.link.length() > 0) {
             TikTok.open(this, r.link);
             return;
@@ -474,12 +665,18 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             saveCategoryFilter();
             if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         }
+        if (creatorFilter.length() > 0 && !creatorFilterAvailable()) {
+            creatorFilter = "";
+            saveCreatorFilter();
+            if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
+        }
         shown.clear();
         for (int i = 0; i < recipes.size(); i++) {
             Recipe r = recipes.get(i);
             if (favoritesOnly && !r.favorite) continue;
             if (quickOnly && (totalTime(r) == 0 || totalTime(r) > 30)) continue;
             if (photoOnly && (r.photo == null || r.photo.length() == 0)) continue;
+            if (creatorFilter.length() > 0 && !creatorOf(r).equalsIgnoreCase(creatorFilter)) continue;
             if (categoryFilter.length() > 0) {
                 if (NO_CATEGORY.equals(categoryFilter)) {
                     if (r.category != null && r.category.length() > 0) continue;
@@ -497,8 +694,11 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (quickLabel != null) quickLabel.setText(quickText());
         if (photoLabel != null) photoLabel.setText(photoText());
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
+        if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
+        updateResumeLabel();
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
-                || favoritesOnly || quickOnly || photoOnly || categoryFilter.length() > 0;
+                || favoritesOnly || quickOnly || photoOnly || categoryFilter.length() > 0
+                || creatorFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
             empty.setText("Touchez + pour ajouter une recette");
@@ -624,6 +824,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void openRecipe(final Tile tile, final Recipe r) {
         animating = true;
+        rememberOpened(r);
         if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         final RecipeView view = new RecipeView(this, r, landscape(), this);
         view.setVisibility(View.INVISIBLE);
@@ -813,6 +1014,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void openAll(final Recipe r) {
         if (animating || detail != null) return;
+        rememberOpened(r);
         if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         RecipeView view = new RecipeView(this, r, landscape(), this);
         view.restore(0, true, view.checked);
@@ -958,7 +1160,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             tile.id = r.id;
             tile.setAlpha(1f);
             tile.title.setText(r.favorite ? "\u2605 " + r.title : r.title);
-            tile.summary.setText(recipeSummary(r) + (r.category != null && r.category.length() > 0 ? "  ·  " + r.category : ""));
+            tile.summary.setText(recipeSummary(r)
+                    + (totalTime(r) > 0 ? "  ·  " + totalTime(r) + " min" : "")
+                    + (r.category != null && r.category.length() > 0 ? "  ·  " + r.category : ""));
             tile.photo.set(Images.cachedThumb(r));
             tile.photo.setTag(r);
             if (tile.photo.bitmap == null) {
