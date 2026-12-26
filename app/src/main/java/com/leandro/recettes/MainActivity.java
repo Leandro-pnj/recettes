@@ -36,6 +36,7 @@ import android.widget.Toast;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Locale;
@@ -64,6 +65,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private String lastRandomId = "";
     private int sortMode;
     private boolean favoritesOnly;
+    private boolean quickOnly;
+    private TextView quickLabel;
+    private TextView undoLabel;
+    private Recipe lastDeleted;
     private Adapter adapter;
     private RecipeView detail;
     private boolean animating;
@@ -80,7 +85,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         grid.setNumColumns(columns());
         grid.setHorizontalSpacing(Ui.dp(this, 24));
         grid.setVerticalSpacing(Ui.dp(this, 26));
-        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 166), Ui.dp(this, 28), Ui.dp(this, 100));
+        grid.setPadding(Ui.dp(this, 28), Ui.dp(this, 206), Ui.dp(this, 28), Ui.dp(this, 100));
         grid.setClipToPadding(false);
         grid.setSelector(new ColorDrawable(0));
         grid.setVerticalScrollBarEnabled(false);
@@ -157,7 +162,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 5;
+                sortMode = (sortMode + 1) % 6;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -208,6 +213,42 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         });
         statusRow.addView(categoryFilterLabel);
         top.addView(statusRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        LinearLayout extraRow = Ui.row(this);
+        TextView daily = Ui.link(this, "Recette du jour");
+        daily.setTextSize(15);
+        daily.setTextColor(Ui.GREY);
+        daily.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        daily.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openDaily();
+            }
+        });
+        extraRow.addView(daily);
+        quickLabel = Ui.link(this, quickText());
+        quickLabel.setTextSize(15);
+        quickLabel.setTextColor(Ui.GREY);
+        quickLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        quickLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                quickOnly = !quickOnly;
+                quickLabel.setText(quickText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(quickLabel);
+        undoLabel = Ui.link(this, "Annuler la suppression");
+        undoLabel.setTextSize(14);
+        undoLabel.setTextColor(Ui.INK);
+        undoLabel.setSingleLine(true);
+        undoLabel.setEllipsize(TextUtils.TruncateAt.END);
+        undoLabel.setVisibility(View.GONE);
+        undoLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                undoDelete();
+            }
+        });
+        extraRow.addView(undoLabel, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        top.addView(extraRow, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         root.addView(top, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.TOP));
 
         setContentView(root);
@@ -242,11 +283,22 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 2) return "Tri : Z à A";
         if (sortMode == 3) return "Tri : catégorie";
         if (sortMode == 4) return "Tri : modifiées";
+        if (sortMode == 5) return "Tri : rapides";
         return "Tri : récentes";
     }
 
     private String categoryFilterText() {
-        return "Catégorie : " + (categoryFilter.length() > 0 ? categoryFilter : "toutes");
+        if (categoryFilter.length() == 0) return "Catégorie : toutes";
+        int count = 0;
+        for (int i = 0; i < recipes.size(); i++) {
+            String cat = recipes.get(i).category;
+            if (NO_CATEGORY.equals(categoryFilter)) {
+                if (cat == null || cat.length() == 0) count++;
+            } else if (categoryFilter.equals(cat)) {
+                count++;
+            }
+        }
+        return "Catégorie : " + categoryFilter + " (" + count + ")";
     }
 
     private boolean hasUncategorized() {
@@ -289,6 +341,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         favoritesOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", false).apply();
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
+        quickOnly = false;
+        if (quickLabel != null) quickLabel.setText(quickText());
         categoryFilter = "";
         saveCategoryFilter();
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
@@ -342,6 +396,51 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
     }
 
+    private String quickText() {
+        return quickOnly ? "Rapides : oui" : "Rapides : non";
+    }
+
+    private static int totalTime(Recipe r) {
+        return r.prepMinutes + r.cookMinutes;
+    }
+
+    private void openDaily() {
+        if (animating || detail != null) return;
+        if (shown.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Ajoutez une recette ou modifiez les filtres.");
+            return;
+        }
+        Calendar now = Calendar.getInstance();
+        int day = now.get(Calendar.YEAR) * 367 + now.get(Calendar.DAY_OF_YEAR);
+        openPlain(shown.get(day % shown.size()));
+    }
+
+    private void openPlain(Recipe r) {
+        if (r.openDirect && r.link.length() > 0) {
+            TikTok.open(this, r.link);
+            return;
+        }
+        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        RecipeView view = new RecipeView(this, r, landscape(), this);
+        detail = view;
+        root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+    }
+
+    private void undoDelete() {
+        if (lastDeleted == null) {
+            if (undoLabel != null) undoLabel.setVisibility(View.GONE);
+            return;
+        }
+        if (Store.save(this, lastDeleted)) {
+            Toast.makeText(this, "Recette remise dans la liste", Toast.LENGTH_SHORT).show();
+            lastDeleted = null;
+            if (undoLabel != null) undoLabel.setVisibility(View.GONE);
+        } else {
+            Ui.message(this, "Enregistrement impossible", "La mémoire de la tablette est peut-être pleine.");
+        }
+        reload();
+    }
+
     private boolean keepScreenOn() {
         return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("ecran", true);
     }
@@ -359,6 +458,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         for (int i = 0; i < recipes.size(); i++) {
             Recipe r = recipes.get(i);
             if (favoritesOnly && !r.favorite) continue;
+            if (quickOnly && (totalTime(r) == 0 || totalTime(r) > 30)) continue;
             if (categoryFilter.length() > 0) {
                 if (NO_CATEGORY.equals(categoryFilter)) {
                     if (r.category != null && r.category.length() > 0) continue;
@@ -373,8 +473,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         int count = shown.size();
         if (countLabel != null) countLabel.setText(count + (count > 1 ? " recettes" : " recette"));
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
+        if (quickLabel != null) quickLabel.setText(quickText());
+        if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
-                || favoritesOnly || categoryFilter.length() > 0;
+                || favoritesOnly || quickOnly || categoryFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
             empty.setText("Touchez + pour ajouter une recette");
@@ -437,6 +539,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     long ma = a.updated > 0 ? a.updated : a.created;
                     long mb = b.updated > 0 ? b.updated : b.created;
                     if (ma != mb) return ma > mb ? -1 : 1;
+                } else if (mode == 5) {
+                    int ta = totalTime(a);
+                    int tb = totalTime(b);
+                    if (ta == 0 && tb > 0) return 1;
+                    if (tb == 0 && ta > 0) return -1;
+                    if (ta != tb) return ta < tb ? -1 : 1;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -755,8 +863,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 .setMessage(r.title)
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
+                        lastDeleted = Recipe.fromString(r.asString());
                         Store.delete(MainActivity.this, r.id);
                         reload();
+                        if (undoLabel != null && lastDeleted != null) {
+                            String label = lastDeleted.title.length() > 22
+                                    ? lastDeleted.title.substring(0, 22) + "…" : lastDeleted.title;
+                            undoLabel.setText("Annuler la suppression de " + label);
+                            undoLabel.setVisibility(View.VISIBLE);
+                        }
                     }
                 })
                 .setNegativeButton("Annuler", null)
