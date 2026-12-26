@@ -83,6 +83,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView noteLabel;
     private boolean recentOnly;
     private TextView recentLabel;
+    private boolean doneOnly;
+    private TextView doneLabel;
+    private boolean noStepOnly;
+    private TextView noStepLabel;
     private TextView undoLabel;
     private Recipe lastDeleted;
     private Adapter adapter;
@@ -98,6 +102,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         longOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("longues", false);
         noPhotoOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("sansphoto", false);
         recentOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("recentes", false);
+        doneOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("faites", false);
+        noStepOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("sansetape", false);
         categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
         creatorFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("crefiltre", "");
         root = new FrameLayout(this);
@@ -336,6 +342,32 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
         });
         extraRow.addView(noPhotoLabel);
+        doneLabel = Ui.link(this, doneText());
+        doneLabel.setTextSize(15);
+        doneLabel.setTextColor(Ui.GREY);
+        doneLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        doneLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                doneOnly = !doneOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("faites", doneOnly).apply();
+                doneLabel.setText(doneText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(doneLabel);
+        noStepLabel = Ui.link(this, noStepText());
+        noStepLabel.setTextSize(15);
+        noStepLabel.setTextColor(Ui.GREY);
+        noStepLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        noStepLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                noStepOnly = !noStepOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("sansetape", noStepOnly).apply();
+                noStepLabel.setText(noStepText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(noStepLabel);
         undoLabel = Ui.link(this, "Annuler la suppression");
         undoLabel.setTextSize(14);
         undoLabel.setTextColor(Ui.INK);
@@ -405,6 +437,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         photoOnly = prefs.getBoolean("photo", false);
         noteOnly = prefs.getBoolean("note", false);
         recentOnly = prefs.getBoolean("recentes", false);
+        doneOnly = prefs.getBoolean("faites", false);
+        noStepOnly = prefs.getBoolean("sansetape", false);
         categoryFilter = prefs.getString("catfilter", "");
         creatorFilter = prefs.getString("crefiltre", "");
         String savedSearch = prefs.getString("recherche", "");
@@ -570,6 +604,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         recentOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("recentes", false).apply();
         if (recentLabel != null) recentLabel.setText(recentText());
+        doneOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("faites", false).apply();
+        if (doneLabel != null) doneLabel.setText(doneText());
+        noStepOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("sansetape", false).apply();
+        if (noStepLabel != null) noStepLabel.setText(noStepText());
         categoryFilter = "";
         saveCategoryFilter();
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
@@ -743,6 +783,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return noteOnly ? "Note : oui" : "Note : non";
     }
 
+    private String doneText() {
+        return doneOnly ? "Étapes faites : oui" : "Étapes faites : non";
+    }
+
+    private String noStepText() {
+        return noStepOnly ? "Sans étape : oui" : "Sans étape : non";
+    }
+
     private static int totalTime(Recipe r) {
         return r.prepMinutes + r.cookMinutes;
     }
@@ -875,6 +923,36 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             text.append(i + 1).append(". ").append(r.steps.get(i));
         }
         return text.toString();
+    }
+
+    private String remainingStepsList(Recipe r) {
+        ArrayList<String> done = doneStepTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.steps.size(); i++) {
+            if (done.contains(r.steps.get(i))) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(i + 1).append(". ").append(r.steps.get(i));
+        }
+        return text.toString();
+    }
+
+    private void copyRemainingStepsFromGrid(Recipe r) {
+        String value = remainingStepsList(r);
+        if (value.length() == 0) {
+            Toast.makeText(this, "Toutes les étapes sont faites", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Étapes restantes copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareRemainingStepsFromGrid(Recipe r) {
+        String value = remainingStepsList(r);
+        if (value.length() == 0) {
+            Toast.makeText(this, "Toutes les étapes sont faites", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les étapes restantes");
     }
 
     private void resetDoneStepsFromGrid(final Recipe r) {
@@ -1026,6 +1104,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (photoOnly && (r.photo == null || r.photo.length() == 0)) continue;
             if (noteOnly && (r.note == null || r.note.trim().length() == 0)) continue;
             if (recentOnly && r.created < recentLimit) continue;
+            if (doneOnly && !hasDoneSteps(r)) continue;
+            if (noStepOnly && !r.steps.isEmpty()) continue;
             if (creatorFilter.length() > 0) {
                 if (NO_CREATOR.equals(creatorFilter)) {
                     if (creatorOf(r).length() > 0) continue;
@@ -1053,12 +1133,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             int quickCount = 0;
             int longCount = 0;
             int noCategoryCount = 0;
+            int withDone = 0;
             for (int i = 0; i < shown.size(); i++) {
                 Recipe r = shown.get(i);
                 if (r.photo != null && r.photo.length() > 0) withPhoto++;
                 if (r.note != null && r.note.trim().length() > 0) withNote++;
                 if (creatorOf(r).length() > 0) withCreator++;
                 if (r.favorite) withFavorite++;
+                if (hasDoneSteps(r)) withDone++;
                 int time = totalTime(r);
                 if (time > 0 && time <= 30) quickCount++;
                 if (time > 60) longCount++;
@@ -1072,6 +1154,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (quickCount > 0) label += "  ·  " + quickCount + " rapides";
             if (longCount > 0) label += "  ·  " + longCount + (longCount > 1 ? " longues" : " longue");
             if (noCategoryCount > 0) label += "  ·  " + noCategoryCount + " sans catégorie";
+            if (withDone > 0) label += "  ·  " + withDone + " avec étapes faites";
             int hidden = recipes.size() - count;
             if (hidden > 0) label += "  ·  " + hidden + (hidden > 1 ? " masquées" : " masquée");
             countLabel.setText(label);
@@ -1083,11 +1166,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (recentLabel != null) recentLabel.setText(recentText());
         if (longLabel != null) longLabel.setText(longText());
         if (noPhotoLabel != null) noPhotoLabel.setText(noPhotoText());
+        if (doneLabel != null) doneLabel.setText(doneText());
+        if (noStepLabel != null) noStepLabel.setText(noStepText());
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
         updateResumeLabel();
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
                 || favoritesOnly || quickOnly || longOnly || noPhotoOnly || photoOnly || noteOnly || recentOnly
+                || doneOnly || noStepOnly
                 || categoryFilter.length() > 0 || creatorFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
@@ -1104,6 +1190,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             else if (noteOnly) message = "Aucune recette avec note";
             else if (recentOnly) message = "Aucune recette récente";
             else if (longOnly) message = "Aucune recette longue";
+            else if (doneOnly) message = "Aucune recette avec étapes faites";
+            else if (noStepOnly) message = "Aucune recette sans étape";
             else if (creatorFilter.length() > 0) {
                 message = NO_CREATOR.equals(creatorFilter)
                         ? "Aucune recette sans créateur" : "Aucune recette de ce créateur";
@@ -1375,6 +1463,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             choices.add("Compter les étapes faites");
         }
         if (!r.steps.isEmpty() && countDoneSteps(r) < r.steps.size()) {
+            choices.add("Copier les étapes restantes");
+            choices.add("Partager les étapes restantes");
             choices.add("Marquer toutes les étapes comme faites");
         }
         choices.add("Copier la note");
@@ -1446,6 +1536,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             shareDoneStepsFromGrid(r);
                         } else if (choice.equals("Compter les étapes faites")) {
                             showDoneStepsCountFromGrid(r);
+                        } else if (choice.equals("Copier les étapes restantes")) {
+                            copyRemainingStepsFromGrid(r);
+                        } else if (choice.equals("Partager les étapes restantes")) {
+                            shareRemainingStepsFromGrid(r);
                         } else if (choice.equals("Marquer toutes les étapes comme faites")) {
                             markAllDoneFromGrid(r);
                         } else if (choice.equals("Copier la note")) {
