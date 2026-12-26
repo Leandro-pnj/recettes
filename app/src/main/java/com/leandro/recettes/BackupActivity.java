@@ -135,6 +135,34 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportLong, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoCreator = Ui.button(this, "Exporter les recettes sans créateur", false);
+        exportNoCreator.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoCreator();
+            }
+        });
+        content.addView(exportNoCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportWithCreator = Ui.button(this, "Exporter les recettes avec créateur", false);
+        exportWithCreator.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportWithCreator();
+            }
+        });
+        content.addView(exportWithCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoNote = Ui.button(this, "Exporter les recettes sans note", false);
+        exportNoNote.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoNote();
+            }
+        });
+        content.addView(exportNoNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportVeryQuick = Ui.button(this, "Exporter les recettes de 15 minutes ou moins", false);
+        exportVeryQuick.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportVeryQuick();
+            }
+        });
+        content.addView(exportVeryQuick, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -261,6 +289,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(verifyAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView verifyLatest = Ui.link(this, "Vérifier la dernière sauvegarde");
+        verifyLatest.setTextColor(Ui.GREY);
+        verifyLatest.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                verifyLatest();
+            }
+        });
+        content.addView(verifyLatest, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView inventory = Ui.link(this, "Enregistrer l'inventaire des sauvegardes");
         inventory.setTextColor(Ui.GREY);
         inventory.setOnClickListener(new View.OnClickListener() {
@@ -558,6 +594,51 @@ public class BackupActivity extends Screen {
                 "Aucune recette ne dépasse une heure au total.", chosen);
     }
 
+    private void exportNoCreator() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.creator == null || r.creator.trim().length() == 0) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-createur-", "sans créateur", "Aucune recette sans créateur",
+                "Toutes les recettes ont un créateur.", chosen);
+    }
+
+    private void exportWithCreator() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.creator != null && r.creator.trim().length() > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-avec-createur-", "avec créateur", "Aucune recette avec créateur",
+                "Aucune recette n'a de créateur enregistré.", chosen);
+    }
+
+    private void exportNoNote() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.note == null || r.note.trim().length() == 0) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-note-", "sans note", "Aucune recette sans note",
+                "Toutes les recettes ont une note.", chosen);
+    }
+
+    private void exportVeryQuick() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            int time = r.prepMinutes + r.cookMinutes;
+            if (time > 0 && time <= 15) chosen.add(r);
+        }
+        exportSubset("Recettes-15-min-", "de 15 minutes ou moins", "Aucune recette de 15 minutes ou moins",
+                "Aucune recette n'a un temps total de 15 minutes ou moins.", chosen);
+    }
+
     private ArrayList<File> backups() {
         ArrayList<File> files = new ArrayList<File>();
         File dir = downloads();
@@ -835,6 +916,27 @@ public class BackupActivity extends Screen {
             message += "\nTaille totale : " + size(totalSize) + ".";
         }
         Ui.message(this, "Vérification terminée", message);
+    }
+
+    private void verifyLatest() {
+        ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        File file = files.get(0);
+        try {
+            BackupInfo info = readBackup(file);
+            SimpleDateFormat when = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+            Ui.message(this, "Dernière sauvegarde lisible", backupSummary(info)
+                    + ".\n\n" + file.getName()
+                    + "\n" + when.format(new Date(file.lastModified()))
+                    + "  ·  " + size(file.length())
+                    + titlesText(info.titles));
+        } catch (Exception e) {
+            Ui.message(this, "Dernière sauvegarde illisible",
+                    file.getName() + " : impossible de lire cette sauvegarde (" + e.getMessage() + ").");
+        }
     }
 
     private void chooseExportCategory() {
