@@ -23,9 +23,11 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.Normalizer;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -157,6 +159,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(cleanTitleCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView clearTitle = Ui.link(this, "Effacer le titre");
+        clearTitle.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearTitle();
+            }
+        });
+        content.addView(clearTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView verifyRecipeLink = Ui.link(this, "Vérifier la recette");
+        verifyRecipeLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                verifyRecipe();
+            }
+        });
+        content.addView(verifyRecipeLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView countWordsLink = Ui.link(this, "Compter les mots");
+        countWordsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countRecipeWords();
+            }
+        });
+        content.addView(countWordsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         countsLabel = Ui.text(this, "", 16, Ui.GREY);
         content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         favoriteBox = new CheckBox(this);
@@ -269,6 +292,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(cleanSpaces, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView punctuation = Ui.link(this, "Nettoyer la ponctuation");
+        punctuation.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cleanPunctuation();
+            }
+        });
+        content.addView(punctuation, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView replaceWord = Ui.link(this, "Remplacer un mot");
         replaceWord.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -276,6 +306,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(replaceWord, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView findWord = Ui.link(this, "Rechercher un mot");
+        findWord.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                askFindWord();
+            }
+        });
+        content.addView(findWord, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView clearIngredients = Ui.link(this, "Vider les ingrédients");
         clearIngredients.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -482,6 +519,17 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(reuseNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView dateNoteLink = Ui.link(this, "Ajouter la date du jour");
+        dateNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String day = new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date());
+                String current = note.getText().toString();
+                if (current.length() > 0 && !current.endsWith("\n")) current += "\n";
+                note.setText(current + day + " : ");
+                note.setSelection(note.getText().length());
+            }
+        });
+        content.addView(dateNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
@@ -522,6 +570,268 @@ public class EditActivity extends Screen {
         });
         bottom.addView(cancel, Ui.weight(this, 0));
         bottom.addView(save, Ui.weight(this, 12));
+    }
+
+    private void confirmClearTitle() {
+        if (title.getText().toString().trim().length() == 0) {
+            Toast.makeText(this, "Le titre est déjà vide", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer le titre ?")
+                .setMessage("Le titre de la recette sera effacé.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        title.setText("");
+                        title.requestFocus();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void verifyRecipe() {
+        ArrayList<String> issues = new ArrayList<String>();
+        String t = title.getText().toString().trim();
+        if (t.length() == 0) issues.add("Le titre est vide.");
+        if (t.length() > 80) issues.add("Le titre est très long (" + t.length() + " caractères).");
+        ArrayList<String> ing = new ArrayList<String>();
+        ArrayList<String> stp = new ArrayList<String>();
+        read(ingredients, ing);
+        read(steps, stp);
+        int ingCount = 0;
+        int noQty = 0;
+        for (int i = 0; i < ing.size(); i++) {
+            String s = ing.get(i).trim();
+            if (s.length() == 0) continue;
+            if (s.endsWith(":")) continue;
+            ingCount++;
+            if (!Character.isDigit(s.charAt(0))) noQty++;
+        }
+        int stepCount = 0;
+        int longSteps = 0;
+        for (int i = 0; i < stp.size(); i++) {
+            String s = stp.get(i).trim();
+            if (s.length() == 0) continue;
+            stepCount++;
+            if (s.length() > 300) longSteps++;
+        }
+        if (ingCount == 0) issues.add("Aucun ingrédient.");
+        if (stepCount == 0) issues.add("Aucune étape.");
+        int duplicates = duplicatesCount();
+        if (duplicates > 0) {
+            issues.add(duplicates + (duplicates > 1 ? " doublons" : " doublon")
+                    + " dans les ingrédients ou les étapes.");
+        }
+        if (longSteps > 0) {
+            issues.add(longSteps + (longSteps > 1 ? " étapes très longues" : " étape très longue")
+                    + " (plus de 300 caractères).");
+        }
+        if (noQty > 0) {
+            issues.add(noQty + (noQty > 1 ? " ingrédients sans quantité." : " ingrédient sans quantité."));
+        }
+        String l = videoLink.getText().toString().trim();
+        if (l.length() > 0 && !l.toLowerCase(Locale.FRENCH).contains("tiktok")) {
+            issues.add("Le lien ne ressemble pas à un lien TikTok.");
+        }
+        if (number(servings) <= 0) issues.add("Portions non renseignées.");
+        if (number(prepMinutes) <= 0 && number(cookMinutes) <= 0) {
+            issues.add("Temps de préparation et de cuisson non renseignés.");
+        }
+        if (issues.isEmpty()) {
+            Ui.message(this, "Recette complète",
+                    "Tout semble en ordre : titre, ingrédients, étapes, détails et lien.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < issues.size(); i++) sb.append("- ").append(issues.get(i)).append("\n");
+        Ui.message(this, "À revoir", sb.toString().trim());
+    }
+
+    private static String cleanPunctuationText(String s) {
+        String out = s.replaceAll("\\s+([,.;:!?])", "$1");
+        out = out.replaceAll("([,.;:!?])(?=[\\p{L}])", "$1 ");
+        return out.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String cleanPunctuationLines(String s) {
+        String[] lines = s.split("\n", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(cleanPunctuationText(lines[i]));
+        }
+        return sb.toString();
+    }
+
+    private int cleanPunctuationBox(LinearLayout box) {
+        int changed = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) box.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = cleanPunctuationLines(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private void cleanPunctuation() {
+        int changed = cleanPunctuationBox(ingredients) + cleanPunctuationBox(steps);
+        String before = note.getText().toString();
+        String after = cleanPunctuationLines(before);
+        if (!after.equals(before)) {
+            note.setText(after);
+            changed++;
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Aucune ponctuation à nettoyer", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " lignes nettoyées" : " ligne nettoyée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void askFindWord() {
+        final EditText field = Ui.field(this, "Mot à chercher", false);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Rechercher un mot")
+                .setView(field)
+                .setPositiveButton("Chercher", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String word = field.getText().toString().trim();
+                if (word.length() == 0) {
+                    field.setError("Entrez un mot");
+                    return;
+                }
+                dialog.dismiss();
+                showFoundWord(word);
+            }
+        });
+    }
+
+    private static int countOccurrences(String text, String word) {
+        if (text == null || word.length() == 0) return 0;
+        String haystack = text.toLowerCase(Locale.FRENCH);
+        String needle = word.toLowerCase(Locale.FRENCH);
+        int count = 0;
+        int from = 0;
+        while (true) {
+            int found = haystack.indexOf(needle, from);
+            if (found < 0) break;
+            count++;
+            from = found + needle.length();
+        }
+        return count;
+    }
+
+    private void showFoundWord(String word) {
+        ArrayList<String> ing = new ArrayList<String>();
+        ArrayList<String> stp = new ArrayList<String>();
+        read(ingredients, ing);
+        read(steps, stp);
+        int inTitle = countOccurrences(title.getText().toString(), word);
+        int inCreator = countOccurrences(creator.getText().toString(), word);
+        int inLink = countOccurrences(videoLink.getText().toString(), word);
+        int inNote = countOccurrences(note.getText().toString(), word);
+        int inIngredients = 0;
+        int inIngLines = 0;
+        for (int i = 0; i < ing.size(); i++) {
+            int c = countOccurrences(ing.get(i), word);
+            if (c > 0) {
+                inIngredients += c;
+                inIngLines++;
+            }
+        }
+        int inSteps = 0;
+        int inStepLines = 0;
+        for (int i = 0; i < stp.size(); i++) {
+            int c = countOccurrences(stp.get(i), word);
+            if (c > 0) {
+                inSteps += c;
+                inStepLines++;
+            }
+        }
+        int total = inTitle + inCreator + inLink + inNote + inIngredients + inSteps;
+        if (total == 0) {
+            Ui.message(this, "Aucun résultat",
+                    "Le mot « " + word + " » n'apparaît pas dans cette recette.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("« ").append(word).append(" » apparaît ").append(total).append(" fois.\n\n");
+        if (inTitle > 0) sb.append("Titre : ").append(inTitle).append("\n");
+        if (inCreator > 0) sb.append("Créateur : ").append(inCreator).append("\n");
+        if (inLink > 0) sb.append("Lien : ").append(inLink).append("\n");
+        if (inNote > 0) sb.append("Note : ").append(inNote).append("\n");
+        if (inIngredients > 0) {
+            sb.append("Ingrédients : ").append(inIngredients).append(" (dans ").append(inIngLines)
+                    .append(inIngLines > 1 ? " lignes)" : " ligne)").append("\n");
+        }
+        if (inSteps > 0) {
+            sb.append("Étapes : ").append(inSteps).append(" (dans ").append(inStepLines)
+                    .append(inStepLines > 1 ? " lignes)" : " ligne)");
+        }
+        Ui.message(this, "Rechercher un mot", sb.toString().trim());
+    }
+
+    private static int wordCount(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.length() == 0) return 0;
+        return t.split("\\s+").length;
+    }
+
+    private void countRecipeWords() {
+        ArrayList<String> ing = new ArrayList<String>();
+        ArrayList<String> stp = new ArrayList<String>();
+        read(ingredients, ing);
+        read(steps, stp);
+        StringBuilder ingText = new StringBuilder();
+        String longest = "";
+        String longestWhere = "";
+        for (int i = 0; i < ing.size(); i++) {
+            String s = ing.get(i) == null ? "" : ing.get(i);
+            ingText.append(s).append("\n");
+            String trimmed = s.trim();
+            if (trimmed.length() > longest.length()) {
+                longest = trimmed;
+                longestWhere = "un ingrédient";
+            }
+        }
+        StringBuilder stepText = new StringBuilder();
+        for (int i = 0; i < stp.size(); i++) {
+            String s = stp.get(i) == null ? "" : stp.get(i);
+            stepText.append(s).append("\n");
+            String trimmed = s.trim();
+            if (trimmed.length() > longest.length()) {
+                longest = trimmed;
+                longestWhere = "une étape";
+            }
+        }
+        String nt = note.getText().toString();
+        if (nt.trim().length() > longest.length()) {
+            longest = nt.trim();
+            longestWhere = "la note";
+        }
+        int titleWords = wordCount(title.getText().toString());
+        StringBuilder sb = new StringBuilder();
+        sb.append("Titre : ").append(titleWords).append(titleWords > 1 ? " mots" : " mot").append("\n");
+        sb.append("Ingrédients : ").append(wordCount(ingText.toString())).append("\n");
+        sb.append("Étapes : ").append(wordCount(stepText.toString())).append("\n");
+        sb.append("Note : ").append(wordCount(nt)).append("\n\n");
+        if (longest.length() > 0) {
+            String preview = longest.length() > 60 ? longest.substring(0, 60) + "…" : longest;
+            sb.append("Ligne la plus longue : ").append(longest.length()).append(" caractères (")
+                    .append(longestWhere).append(")\n").append(preview);
+        }
+        Ui.message(this, "Compter les mots", sb.toString().trim());
     }
 
     private void heading(String s) {
