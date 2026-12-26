@@ -565,6 +565,7 @@ public class AddActivity extends Screen {
         List<Recipe> all = Store.all(this);
         int favorites = 0;
         int photos = 0;
+        int noPhoto = 0;
         int notes = 0;
         int quick = 0;
         int ingTotal = 0;
@@ -584,6 +585,7 @@ public class AddActivity extends Screen {
             Recipe r = all.get(i);
             if (r.favorite) favorites++;
             if (r.photo != null && r.photo.length() > 0) photos++;
+            else noPhoto++;
             if (r.note != null && r.note.trim().length() > 0) notes++;
             int time = r.prepMinutes + r.cookMinutes;
             if (time > 0 && time <= 30) quick++;
@@ -641,6 +643,7 @@ public class AddActivity extends Screen {
         text.append(all.size()).append(all.size() > 1 ? " recettes" : " recette").append("\n");
         text.append(favorites).append(favorites > 1 ? " favorites" : " favorite").append("\n");
         text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
+        text.append(noPhoto).append(" sans photo").append("\n");
         text.append(notes).append(" avec note").append("\n");
         text.append(quick).append(" rapides (30 min ou moins)").append("\n");
         text.append(noStep).append(" sans étape").append("\n");

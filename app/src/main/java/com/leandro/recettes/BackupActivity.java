@@ -423,6 +423,10 @@ public class BackupActivity extends Screen {
         int noStepCount = 0;
         int noIngredientCount = 0;
         int doneCount = 0;
+        int checkedCount = 0;
+        int inProgressCount = 0;
+        int portionsCount = 0;
+        int totalMinutes = 0;
         ArrayList<String> creators = new ArrayList<String>();
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
@@ -430,6 +434,10 @@ public class BackupActivity extends Screen {
             if (r.steps.isEmpty()) noStepCount++;
             if (r.ingredients.isEmpty()) noIngredientCount++;
             if (allStepsDone(r)) doneCount++;
+            if (hasCheckedIngredients(r)) checkedCount++;
+            if (!r.steps.isEmpty() && !allStepsDone(r) && !doneStepTexts(r).isEmpty()) inProgressCount++;
+            if (r.servings > 0) portionsCount++;
+            if (r.prepMinutes + r.cookMinutes > 0) totalMinutes += r.prepMinutes + r.cookMinutes;
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() == 0) continue;
             boolean known = false;
@@ -460,6 +468,18 @@ public class BackupActivity extends Screen {
         }
         if (doneCount > 0) {
             appLine += "  ·  " + doneCount + (doneCount > 1 ? " terminées" : " terminée");
+        }
+        if (checkedCount > 0) {
+            appLine += "  ·  " + checkedCount + " avec ingrédients cochés";
+        }
+        if (inProgressCount > 0) {
+            appLine += "  ·  " + inProgressCount + " en cours";
+        }
+        if (portionsCount > 0) {
+            appLine += "  ·  " + portionsCount + " avec portions";
+        }
+        if (totalMinutes > 0) {
+            appLine += "  ·  Temps total : " + summaryDuration(totalMinutes);
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -502,6 +522,23 @@ public class BackupActivity extends Screen {
         }
         text.append("\n").append(appLine);
         summary.setText(text.toString());
+    }
+
+    private boolean hasCheckedIngredients(Recipe r) {
+        String raw = getSharedPreferences("coches", MODE_PRIVATE).getString(r.id, "");
+        if (raw.length() == 0) return false;
+        try {
+            return new JSONArray(raw).length() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String summaryDuration(int minutes) {
+        if (minutes < 60) return minutes + " min";
+        int hours = minutes / 60;
+        int rest = minutes % 60;
+        return hours + " h" + (rest > 0 ? " " + rest + " min" : "");
     }
 
     private static File downloads() {
