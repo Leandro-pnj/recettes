@@ -70,6 +70,7 @@ final class RecipeView extends LinearLayout {
     private TextView copyRemaining;
     private TextView shareRemaining;
     private TextView copyChecked;
+    private TextView shareChecked;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingSpeech;
@@ -446,6 +447,7 @@ final class RecipeView extends LinearLayout {
         copyRemaining = null;
         shareRemaining = null;
         copyChecked = null;
+        shareChecked = null;
         if (recipe.ingredients.isEmpty()) return;
         TextView copy = Ui.link(getContext(), "Copier la liste des ingrédients");
         copy.setOnClickListener(new OnClickListener() {
@@ -502,6 +504,19 @@ final class RecipeView extends LinearLayout {
         });
         content.addView(copyChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         copyChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        shareChecked = Ui.link(getContext(), "Partager les ingrédients cochés");
+        shareChecked.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                String text = checkedIngredientsText();
+                if (text.length() == 0) {
+                    Toast.makeText(getContext(), "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+                } else {
+                    shareText(recipe.title + "\n\n" + text, "Partager les ingrédients cochés");
+                }
+            }
+        });
+        content.addView(shareChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        shareChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
     }
 
     private String checkedIngredientsText() {
@@ -1303,6 +1318,9 @@ final class RecipeView extends LinearLayout {
         }
         if (copyChecked != null) {
             copyChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        }
+        if (shareChecked != null) {
+            shareChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
         }
         if (hideChecked != null) {
             hideChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);

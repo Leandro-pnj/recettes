@@ -83,6 +83,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         super.onCreate(state);
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
+        quickOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("rapides", false);
         categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
         creatorFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("crefiltre", "");
         root = new FrameLayout(this);
@@ -250,6 +251,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         quickLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 quickOnly = !quickOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("rapides", quickOnly).apply();
                 quickLabel.setText(quickText());
                 applyFilter();
             }
@@ -450,6 +452,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("favoris", false).apply();
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
         quickOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("rapides", false).apply();
         if (quickLabel != null) quickLabel.setText(quickText());
         photoOnly = false;
         if (photoLabel != null) photoLabel.setText(photoText());
@@ -706,7 +709,11 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         } else if (shown.isEmpty()) {
             int favorites = 0;
             for (int i = 0; i < recipes.size(); i++) if (recipes.get(i).favorite) favorites++;
-            empty.setText(favoritesOnly && favorites == 0 ? "Aucune recette favorite" : "Aucune recette ne correspond");
+            String message = "Aucune recette ne correspond";
+            if (favoritesOnly && favorites == 0) message = "Aucune recette favorite";
+            else if (photoOnly) message = "Aucune recette avec photo";
+            else if (quickOnly) message = "Aucune recette rapide";
+            empty.setText(message);
             empty.setVisibility(View.VISIBLE);
         } else {
             empty.setVisibility(View.GONE);

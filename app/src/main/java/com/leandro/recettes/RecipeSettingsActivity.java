@@ -32,6 +32,15 @@ public class RecipeSettingsActivity extends Screen {
         final TextView summaryView = Ui.text(this, summaryText(recipe), 16, Ui.GREY);
         summaryView.setVisibility(summaryText(recipe).length() > 0 ? View.VISIBLE : View.GONE);
         content.addView(summaryView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        final TextView creatorLink = Ui.link(this, "Créateur : "
+                + (recipe.creator != null && recipe.creator.length() > 0 ? recipe.creator : "Aucun"));
+        creatorLink.setTextColor(Ui.GREY);
+        creatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                changeCreator(creatorLink);
+            }
+        });
+        content.addView(creatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         final TextView categoryLink = Ui.link(this, "Catégorie : "
                 + (recipe.category != null && recipe.category.length() > 0 ? recipe.category : "Aucune"));
         categoryLink.setTextColor(Ui.GREY);
@@ -98,6 +107,13 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(openLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        Button shareLink = Ui.button(this, "Partager le lien", false);
+        shareLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shareVideoLink();
+            }
+        });
+        content.addView(shareLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         direct = new Switch(this);
         direct.setText("Directement ouvrir dans TikTok");
@@ -208,6 +224,49 @@ public class RecipeSettingsActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void changeCreator(final TextView creatorLink) {
+        final EditText field = Ui.field(this, "Nom du créateur", false);
+        field.setText(recipe.creator == null ? "" : recipe.creator);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Changer le créateur")
+                .setView(field)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = field.getText().toString().trim();
+                if (name.startsWith("@")) name = name.substring(1).trim();
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.creator = name;
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.creator = name;
+                creatorLink.setText("Créateur : " + (name.length() > 0 ? name : "Aucun"));
+                dialog.dismiss();
+            }
+        });
+    }
+
+    private void shareVideoLink() {
+        String value = link == null ? "" : link.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun lien à partager", "Collez d'abord un lien TikTok dans le champ.");
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe == null ? "" : recipe.title);
+        send.putExtra(Intent.EXTRA_TEXT, value);
+        try {
+            startActivity(Intent.createChooser(send, "Partager le lien"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private void openLink() {
