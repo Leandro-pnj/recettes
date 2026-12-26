@@ -267,6 +267,79 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(resetCategories, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetPortions = Ui.link(this, "Réinitialiser les portions");
+        resetPortions.setTextColor(Ui.GREY);
+        resetPortions.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetPortions();
+            }
+        });
+        content.addView(resetPortions, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetTimes = Ui.link(this, "Réinitialiser les temps");
+        resetTimes.setTextColor(Ui.GREY);
+        resetTimes.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetTimes();
+            }
+        });
+        content.addView(resetTimes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetPortions() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les portions ?")
+                .setMessage("Le nombre de portions de toutes les recettes sera effacé.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.servings > 0) {
+                                r.servings = 0;
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucune portion", "Aucune recette n'a de portions renseignées.");
+                        } else {
+                            Ui.message(AddActivity.this, "Portions réinitialisées",
+                                    changed + (changed > 1 ? " recettes n'ont plus de portions."
+                                            : " recette n'a plus de portions."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmResetTimes() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les temps ?")
+                .setMessage("La préparation et la cuisson de toutes les recettes seront effacées.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && (r.prepMinutes > 0 || r.cookMinutes > 0)) {
+                                r.prepMinutes = 0;
+                                r.cookMinutes = 0;
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucun temps", "Aucune recette n'a de temps renseigné.");
+                        } else {
+                            Ui.message(AddActivity.this, "Temps réinitialisés",
+                                    changed + (changed > 1 ? " recettes n'ont plus de temps."
+                                            : " recette n'a plus de temps."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmResetCategories() {
@@ -499,6 +572,9 @@ public class AddActivity extends Screen {
         int stepsDone = 0;
         int noStep = 0;
         int noCreator = 0;
+        int totalMinutes = 0;
+        int timedCount = 0;
+        int portionsCount = 0;
         SharedPreferences donePrefs = getSharedPreferences("etapesfaites", MODE_PRIVATE);
         ArrayList<String> creatorNames = new ArrayList<String>();
         String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
@@ -511,6 +587,11 @@ public class AddActivity extends Screen {
             if (r.note != null && r.note.trim().length() > 0) notes++;
             int time = r.prepMinutes + r.cookMinutes;
             if (time > 0 && time <= 30) quick++;
+            if (time > 0) {
+                totalMinutes += time;
+                timedCount++;
+            }
+            if (r.servings > 0) portionsCount++;
             int ing = 0;
             for (int j = 0; j < r.ingredients.size(); j++) {
                 if (!r.ingredients.get(j).endsWith(":")) ing++;
@@ -570,6 +651,14 @@ public class AddActivity extends Screen {
         } else {
             text.append(stepsDone).append(stepsDone > 1 ? " étapes faites" : " étape faite").append("\n");
         }
+        text.append(portionsCount).append(" avec portions").append("\n");
+        if (totalMinutes > 0) {
+            text.append("Temps total : ").append(durationText(totalMinutes)).append("\n");
+        }
+        if (timedCount > 0) {
+            int timeAvg = Math.round((float) totalMinutes / timedCount);
+            text.append("Temps moyen : ").append(timeAvg).append(" min par recette").append("\n");
+        }
         if (!all.isEmpty()) {
             int ingAvg = Math.round((float) ingTotal / all.size());
             int stepAvg = Math.round((float) stepTotal / all.size());
@@ -582,6 +671,13 @@ public class AddActivity extends Screen {
         }
         if (none > 0) text.append("\nSans catégorie : ").append(none);
         Ui.message(this, "Statistiques", text.toString());
+    }
+
+    private static String durationText(int minutes) {
+        if (minutes < 60) return minutes + " min";
+        int hours = minutes / 60;
+        int rest = minutes % 60;
+        return hours + " h" + (rest > 0 ? " " + rest + " min" : "");
     }
 
     private void showHelp() {
