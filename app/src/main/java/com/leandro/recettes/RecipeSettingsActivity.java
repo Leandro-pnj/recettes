@@ -27,6 +27,25 @@ public class RecipeSettingsActivity extends Screen {
         }
         build("Réglages");
         content.addView(Ui.text(this, recipe.title, 19, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        StringBuilder summary = new StringBuilder();
+        if (recipe.servings > 0) {
+            summary.append("Pour ").append(recipe.servings).append(recipe.servings > 1 ? " personnes" : " personne");
+        }
+        if (recipe.prepMinutes > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Préparation : ").append(recipe.prepMinutes).append(" min");
+        }
+        if (recipe.cookMinutes > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Cuisson : ").append(recipe.cookMinutes).append(" min");
+        }
+        if (recipe.category != null && recipe.category.length() > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Catégorie : ").append(recipe.category);
+        }
+        if (summary.length() > 0) {
+            content.addView(Ui.text(this, summary.toString(), 16, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        }
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
         link = Ui.field(this, "https://vm.tiktok.com/...", false);

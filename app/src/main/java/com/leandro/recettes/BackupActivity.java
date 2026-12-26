@@ -165,7 +165,8 @@ public class BackupActivity extends Screen {
         StringBuilder text = new StringBuilder();
         text.append(files.size()).append(files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
                 .append("  ·  ").append(size(total)).append(" au total");
-        text.append("\nDernière : ").append(format.format(new Date(newest)));
+        text.append("\nDernière : ").append(format.format(new Date(newest)))
+                .append("  ·  ").append(files.get(0).getName());
         long days = (System.currentTimeMillis() - newest) / (24L * 60L * 60L * 1000L);
         if (days > 7) {
             text.append("\nDernière sauvegarde il y a ").append(days).append(" jours : pensez à exporter à nouveau.");

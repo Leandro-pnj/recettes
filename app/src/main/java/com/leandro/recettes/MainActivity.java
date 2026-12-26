@@ -579,7 +579,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void menu(final Recipe r) {
         String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Tout voir", "Partager", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        String[] choices = {favorite, "Tout voir", "Partager", "Copier les ingrédients", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
                 .setItems(choices, new DialogInterface.OnClickListener() {
@@ -591,16 +591,18 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         } else if (which == 2) {
                             shareRecipe(r);
                         } else if (which == 3) {
+                            copyIngredients(r);
+                        } else if (which == 4) {
                             Ui.copy(MainActivity.this, r.title);
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
-                        } else if (which == 4) {
-                            chooseCategory(r);
                         } else if (which == 5) {
-                            duplicate(r);
+                            chooseCategory(r);
                         } else if (which == 6) {
+                            duplicate(r);
+                        } else if (which == 7) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 7) {
+                        } else if (which == 8) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
@@ -611,9 +613,42 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 .show();
     }
 
+    private void copyIngredients(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) text.append(s).append("\n");
+            else text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Ingrédients copiés", Toast.LENGTH_SHORT).show();
+    }
+
     private void shareRecipe(Recipe r) {
         StringBuilder text = new StringBuilder();
         text.append(r.title).append("\n\n");
+        StringBuilder details = new StringBuilder();
+        if (r.servings > 0) {
+            details.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+        }
+        if (r.prepMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Préparation : ").append(r.prepMinutes).append(" min");
+        }
+        if (r.cookMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Cuisson : ").append(r.cookMinutes).append(" min");
+        }
+        if (r.category != null && r.category.length() > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Catégorie : ").append(r.category);
+        }
+        if (details.length() > 0) text.append(details).append("\n\n");
         if (!r.ingredients.isEmpty()) {
             text.append("Ingrédients :\n");
             for (int i = 0; i < r.ingredients.size(); i++) {

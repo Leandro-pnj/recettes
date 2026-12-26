@@ -53,6 +53,7 @@ final class RecipeView extends LinearLayout {
     private final LinearLayout navigation;
     private final Button previous;
     private final Button next;
+    private final TextView stepPosition;
     private final TextView timerLabel;
     private TextView timerPause;
     private TextView timerMore;
@@ -195,6 +196,12 @@ final class RecipeView extends LinearLayout {
             }
         });
         navigation.addView(previous, Ui.weight(c, 0));
+        stepPosition = Ui.text(c, "", 17, Ui.GREY);
+        stepPosition.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams positionParams = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
+        positionParams.leftMargin = Ui.dp(c, 6);
+        positionParams.rightMargin = Ui.dp(c, 6);
+        navigation.addView(stepPosition, positionParams);
         navigation.addView(next, Ui.weight(c, 14));
 
         int side = Ui.dp(c, 20);
@@ -271,9 +278,22 @@ final class RecipeView extends LinearLayout {
         editor.apply();
     }
 
+    private String detailsLine() {
+        StringBuilder sb = new StringBuilder();
+        if (recipe.servings > 0) {
+            sb.append("Pour ").append(recipe.servings).append(recipe.servings > 1 ? " personnes" : " personne");
+        }
+        if (recipe.prepMinutes > 0) appendMeta(sb, "Préparation : " + recipe.prepMinutes + " min");
+        if (recipe.cookMinutes > 0) appendMeta(sb, "Cuisson : " + recipe.cookMinutes + " min");
+        if (recipe.category != null && recipe.category.length() > 0) appendMeta(sb, "Catégorie : " + recipe.category);
+        return sb.toString();
+    }
+
     private void shareRecipe() {
         StringBuilder text = new StringBuilder();
         text.append(recipe.title).append("\n\n");
+        String details = detailsLine();
+        if (details.length() > 0) text.append(details).append("\n\n");
         if (!recipe.ingredients.isEmpty()) {
             text.append("Ingrédients :\n");
             for (int i = 0; i < recipe.ingredients.size(); i++) {
@@ -468,6 +488,8 @@ final class RecipeView extends LinearLayout {
     private void copyRecipe() {
         StringBuilder text = new StringBuilder();
         text.append(recipe.title).append("\n\n");
+        String details = detailsLine();
+        if (details.length() > 0) text.append(details).append("\n\n");
         if (!recipe.ingredients.isEmpty()) {
             text.append("Ingrédients :\n");
             for (int i = 0; i < recipe.ingredients.size(); i++) {
@@ -924,6 +946,7 @@ final class RecipeView extends LinearLayout {
             }
             previous.setEnabled(page > 0);
             previous.setAlpha(page > 0 ? 1f : 0.35f);
+            stepPosition.setText(page > 0 ? "Étape " + page + "/" + total : "");
             next.setText(page >= total ? "Terminer" : "Suivant");
         }
         scroll.addView(content, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
