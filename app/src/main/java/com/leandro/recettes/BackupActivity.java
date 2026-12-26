@@ -72,6 +72,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportCategory, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoPhotos = Ui.button(this, "Exporter sans les photos", false);
+        exportNoPhotos.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoPhotos();
+            }
+        });
+        content.addView(exportNoPhotos, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -183,13 +190,18 @@ public class BackupActivity extends Screen {
             }
         }
         int favoriteCount = 0;
+        int noteCount = 0;
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
+            if (r.note != null && r.note.trim().length() > 0) noteCount++;
         }
         String appLine = "Dans l'application : " + all.size() + (all.size() > 1 ? " recettes" : " recette")
                 + "  ·  " + photoCount + (photoCount > 1 ? " photos" : " photo");
         if (favoriteCount > 0) {
             appLine += "  ·  " + favoriteCount + (favoriteCount > 1 ? " favorites" : " favorite");
+        }
+        if (noteCount > 0) {
+            appLine += "  ·  " + noteCount + " avec note";
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -231,6 +243,10 @@ public class BackupActivity extends Screen {
     }
 
     private File writeBackup(String prefix, List<Recipe> all) throws Exception {
+        return writeBackup(prefix, all, true);
+    }
+
+    private File writeBackup(String prefix, List<Recipe> all, boolean includePhotos) throws Exception {
         File dir = downloads();
         dir.mkdirs();
         String name = prefix + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".zip";
@@ -242,6 +258,7 @@ public class BackupActivity extends Screen {
             zip.closeEntry();
             ArrayList<String> done = new ArrayList<String>();
             for (Recipe r : all) {
+                if (!includePhotos) break;
                 File photo = Images.file(this, r.photo);
                 if (r.photo.length() == 0 || !photo.isFile() || done.contains(r.photo)) continue;
                 done.add(r.photo);
@@ -286,6 +303,22 @@ public class BackupActivity extends Screen {
         try {
             File out = writeBackup("Recettes-favoris-", favorites);
             status.setText(favorites.size() + " recette(s) favorite(s) exportée(s) dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
+    }
+
+    private void exportNoPhotos() {
+        List<Recipe> all = Store.all(this);
+        if (all.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Ajoutez d'abord une recette.");
+            return;
+        }
+        try {
+            File out = writeBackup("Recettes-sans-photo-", all, false);
+            status.setText(all.size() + " recette(s) exportée(s) sans photo dans :\nTéléchargements / "
+                    + out.getName() + " (" + size(out.length()) + ")");
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -349,6 +382,7 @@ public class BackupActivity extends Screen {
         int recipes;
         int photos;
         int favorites;
+        int notes;
         List<String> titles = new ArrayList<String>();
         List<String> ids = new ArrayList<String>();
     }
@@ -357,6 +391,9 @@ public class BackupActivity extends Screen {
         String text = info.recipes + " recette(s) et " + info.photos + " photo(s) trouvée(s)";
         if (info.favorites > 0) {
             text += " dont " + info.favorites + (info.favorites > 1 ? " favorites" : " favorite");
+        }
+        if (info.notes > 0) {
+            text += " dont " + info.notes + " avec note";
         }
         return text;
     }
@@ -403,6 +440,7 @@ public class BackupActivity extends Screen {
             info.titles.add(r.title);
             info.ids.add(r.id);
             if (r.favorite) info.favorites++;
+            if (r.note != null && r.note.trim().length() > 0) info.notes++;
         }
         return info;
     }
@@ -530,12 +568,14 @@ public class BackupActivity extends Screen {
         int bad = 0;
         int total = 0;
         int totalPhotos = 0;
+        int totalFavorites = 0;
         for (int i = 0; i < files.size(); i++) {
             try {
                 BackupInfo info = readBackup(files.get(i));
                 ok++;
                 total += info.recipes;
                 totalPhotos += info.photos;
+                totalFavorites += info.favorites;
             } catch (Exception e) {
                 bad++;
             }
@@ -544,6 +584,9 @@ public class BackupActivity extends Screen {
                 + (bad > 0 ? ", " + bad + (bad > 1 ? " illisibles" : " illisible") : "")
                 + ".\n\n" + total + " recette(s) trouvée(s) au total."
                 + "\n" + totalPhotos + " photo(s) trouvée(s) au total.";
+        if (totalFavorites > 0) {
+            message += "\n" + totalFavorites + " favorite(s) trouvée(s) au total.";
+        }
         Ui.message(this, "Vérification terminée", message);
     }
 
@@ -946,6 +989,7 @@ public class BackupActivity extends Screen {
                         text.append(j + 1).append(". ").append(r.steps.get(j)).append("\n");
                     }
                 }
+                if (r.link != null && r.link.length() > 0) text.append("\nVidéo : ").append(r.link).append("\n");
                 if (r.note.length() > 0) text.append("\nNote : ").append(r.note).append("\n");
             }
             FileOutputStream stream = new FileOutputStream(out);
