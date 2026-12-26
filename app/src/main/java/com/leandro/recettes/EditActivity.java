@@ -143,6 +143,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(copyTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView pasteTitleLink = Ui.link(this, "Coller le titre");
+        pasteTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteTitle();
+            }
+        });
+        content.addView(pasteTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView cleanTitleCreator = Ui.link(this, "Nettoyer le titre et le créateur");
         cleanTitleCreator.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -170,6 +177,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(creators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView pasteCreatorLink = Ui.link(this, "Coller le créateur");
+        pasteCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteCreator();
+            }
+        });
+        content.addView(pasteCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView clearCreator = Ui.link(this, "Effacer le créateur");
         clearCreator.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -183,6 +197,28 @@ public class EditActivity extends Screen {
         videoLink = Ui.field(this, "https://... (facultatif)", false);
         videoLink.setText(recipe.link);
         content.addView(videoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        TextView copyVideoLink = Ui.link(this, "Copier le lien");
+        copyVideoLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyVideoLinkField();
+            }
+        });
+        content.addView(copyVideoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView pasteVideoLink = Ui.link(this, "Coller le lien");
+        pasteVideoLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteVideoLinkField();
+            }
+        });
+        content.addView(pasteVideoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView clearVideoLink = Ui.link(this, "Effacer le lien");
+        clearVideoLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                videoLink.setText("");
+                videoLink.requestFocus();
+            }
+        });
+        content.addView(clearVideoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Ingrédients");
         ingredients = Ui.column(this);
@@ -1054,6 +1090,97 @@ public class EditActivity extends Screen {
         }
         Ui.copy(this, value);
         Toast.makeText(this, "Titre copié", Toast.LENGTH_SHORT).show();
+    }
+
+    private void pasteTitle() {
+        final String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord un titre dans le presse-papiers.");
+            return;
+        }
+        final String value = clip.trim();
+        if (title.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer le titre ?")
+                    .setMessage("Le titre actuel sera remplacé par le presse-papiers.")
+                    .setPositiveButton("Coller", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            title.setText(value);
+                            Toast.makeText(EditActivity.this, "Titre collé", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        title.setText(value);
+        Toast.makeText(this, "Titre collé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void pasteCreator() {
+        final String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord un nom dans le presse-papiers.");
+            return;
+        }
+        String value = clip.trim();
+        if (value.startsWith("@")) value = value.substring(1).trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord un nom dans le presse-papiers.");
+            return;
+        }
+        final String name = value;
+        if (creator.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer le créateur ?")
+                    .setMessage("Le créateur actuel sera remplacé par le presse-papiers.")
+                    .setPositiveButton("Coller", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            creator.setText(name);
+                            Toast.makeText(EditActivity.this, "Créateur collé", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        creator.setText(name);
+        Toast.makeText(this, "Créateur collé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copyVideoLinkField() {
+        String value = videoLink == null ? "" : videoLink.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun lien", "Le champ du lien est vide.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Lien copié", Toast.LENGTH_SHORT).show();
+    }
+
+    private void pasteVideoLinkField() {
+        final String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord un lien dans le presse-papiers.");
+            return;
+        }
+        final String value = clip.trim();
+        if (videoLink.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer le lien ?")
+                    .setMessage("Le lien actuel sera remplacé par le presse-papiers.")
+                    .setPositiveButton("Coller", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            videoLink.setText(value);
+                            Toast.makeText(EditActivity.this, "Lien collé", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        videoLink.setText(value);
+        Toast.makeText(this, "Lien collé", Toast.LENGTH_SHORT).show();
     }
 
     private void cleanTitleAndCreator() {
