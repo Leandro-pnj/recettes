@@ -83,12 +83,17 @@ public class AddActivity extends Screen {
         List<Recipe> all = Store.all(this);
         int total = all.size();
         int favorites = 0;
+        int notes = 0;
         for (int i = 0; i < all.size(); i++) {
             if (all.get(i).favorite) favorites++;
+            if (all.get(i).note != null && all.get(i).note.trim().length() > 0) notes++;
         }
         String countLine = total + (total > 1 ? " recettes enregistrées" : " recette enregistrée");
         if (favorites > 0) {
             countLine += "  ·  " + favorites + (favorites > 1 ? " favorites" : " favorite");
+        }
+        if (notes > 0) {
+            countLine += "  ·  " + notes + " avec note";
         }
         content.addView(Ui.text(this, countLine, 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
@@ -264,6 +269,7 @@ public class AddActivity extends Screen {
                 .setMessage("Depuis TikTok : copiez le lien d'une vidéo dans TikTok (Partager puis Copier le lien), touchez « Depuis TikTok », collez le lien puis « Importer ». La recette est remplie si la légende contient les ingrédients et les étapes.\n\n"
                         + "Coller un texte : copiez un texte qui contient la recette (par exemple un commentaire), touchez « Coller un texte », collez-le puis « Créer la recette ».\n\n"
                         + "Écrire à la main : remplissez vous-même le titre, les ingrédients et les étapes. Chaque ligne peut être déplacée, dupliquée ou supprimée avec les petits boutons à sa droite.\n\n"
+                        + "Champs de la recette : dans l'écran de modification, « Créateur » note l'auteur de la recette (le @ du début est retiré), « Portions » le nombre de personnes, « Préparation » et « Cuisson » les durées en minutes, « Catégorie » classe la recette, et « Note » garde une astuce ou un souvenir. Tous sont facultatifs et enregistrés avec la recette.\n\n"
                         + "Dans l'accueil, un appui long sur une recette permet de la modifier, la classer, la partager, la supprimer ou de régler ses options. Pensez à sauvegarder vos recettes de temps en temps.\n\n"
                         + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP rangé dans Téléchargements, permet de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.")
                 .setPositiveButton("Fermer", null)

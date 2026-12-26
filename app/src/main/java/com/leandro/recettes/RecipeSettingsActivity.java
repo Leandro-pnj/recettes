@@ -118,6 +118,14 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(removePhotoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView clearDetails = Ui.link(this, "Effacer portions et temps");
+        clearDetails.setTextColor(Ui.GREY);
+        clearDetails.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearDetails(summaryView);
+            }
+        });
+        content.addView(clearDetails, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copyTitle = Ui.link(this, "Copier le titre");
         copyTitle.setTextColor(Ui.GREY);
         copyTitle.setOnClickListener(new View.OnClickListener() {
@@ -151,16 +159,19 @@ public class RecipeSettingsActivity extends Screen {
         }
         final TextView noteTitle = Ui.text(this, "Note", 17, Ui.INK);
         final TextView noteView = Ui.text(this, recipe.note == null ? "" : recipe.note, 17, Ui.GREY);
+        final TextView noteWords = Ui.text(this, wordCountText(recipe.note), 15, Ui.GREY);
         boolean hasNote = recipe.note != null && recipe.note.length() > 0;
         noteTitle.setVisibility(hasNote ? View.VISIBLE : View.GONE);
         noteView.setVisibility(hasNote ? View.VISIBLE : View.GONE);
+        noteWords.setVisibility(hasNote ? View.VISIBLE : View.GONE);
         content.addView(noteTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
         content.addView(noteView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView editNote = Ui.link(this, "Modifier la note");
         editNote.setTextColor(Ui.GREY);
         editNote.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                changeNote(noteTitle, noteView);
+                changeNote(noteTitle, noteView, noteWords);
             }
         });
         content.addView(editNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
@@ -252,6 +263,13 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(duplicate, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button shareRecipeButton = Ui.button(this, "Partager la recette", false);
+        shareRecipeButton.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shareRecipe();
+            }
+        });
+        content.addView(shareRecipeButton, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
 
         Button remove = Ui.button(this, "Supprimer la recette", false);
         remove.setTextColor(0xFFB00020);
@@ -445,7 +463,7 @@ public class RecipeSettingsActivity extends Screen {
         });
     }
 
-    private void changeNote(final TextView noteTitle, final TextView noteView) {
+    private void changeNote(final TextView noteTitle, final TextView noteView, final TextView noteWords) {
         final EditText field = Ui.field(this, "Note (facultatif)", true);
         field.setText(recipe.note == null ? "" : recipe.note);
         final AlertDialog dialog = new AlertDialog.Builder(this)
@@ -465,12 +483,84 @@ public class RecipeSettingsActivity extends Screen {
                 }
                 recipe.note = text;
                 noteView.setText(text);
+                noteWords.setText(wordCountText(text));
                 int visibility = text.length() > 0 ? View.VISIBLE : View.GONE;
                 noteTitle.setVisibility(visibility);
                 noteView.setVisibility(visibility);
+                noteWords.setVisibility(visibility);
                 dialog.dismiss();
             }
         });
+    }
+
+    private static String wordCountText(String s) {
+        String value = s == null ? "" : s.trim();
+        if (value.length() == 0) return "";
+        int words = value.split("\\s+").length;
+        return words + (words > 1 ? " mots" : " mot");
+    }
+
+    private void confirmClearDetails(final TextView summaryView) {
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer portions et temps ?")
+                .setMessage("Les portions, la préparation et la cuisson seront effacées.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                        if (current != null) {
+                            current.servings = 0;
+                            current.prepMinutes = 0;
+                            current.cookMinutes = 0;
+                            Store.save(RecipeSettingsActivity.this, current);
+                        }
+                        recipe.servings = 0;
+                        recipe.prepMinutes = 0;
+                        recipe.cookMinutes = 0;
+                        updateSummaryView(summaryView);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void shareRecipe() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title).append("\n\n");
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("Recette de @").append(recipe.creator).append("\n\n");
+        }
+        String details = summaryText(recipe);
+        if (details.length() > 0) text.append(details).append("\n\n");
+        if (!recipe.ingredients.isEmpty()) {
+            text.append("Ingrédients :\n");
+            for (int i = 0; i < recipe.ingredients.size(); i++) {
+                text.append("- ").append(recipe.ingredients.get(i)).append("\n");
+            }
+            text.append("\n");
+        }
+        if (!recipe.steps.isEmpty()) {
+            text.append("Étapes :\n");
+            for (int i = 0; i < recipe.steps.size(); i++) {
+                text.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+            }
+        }
+        if (recipe.link != null && recipe.link.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Vidéo : ").append(recipe.link);
+        }
+        if (recipe.note != null && recipe.note.length() > 0) {
+            if (text.length() > 0) text.append("\n");
+            text.append("Note : ").append(recipe.note);
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
+        send.putExtra(Intent.EXTRA_TEXT, text.toString());
+        try {
+            startActivity(Intent.createChooser(send, "Partager la recette"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private void chooseCategory(final TextView categoryLink, final TextView summaryView) {
