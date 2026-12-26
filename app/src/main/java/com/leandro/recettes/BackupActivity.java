@@ -13,6 +13,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -170,6 +172,20 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportNoSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportWithSteps = Ui.button(this, "Exporter les recettes avec étape", false);
+        exportWithSteps.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportWithSteps();
+            }
+        });
+        content.addView(exportWithSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportFinished = Ui.button(this, "Exporter les recettes terminées", false);
+        exportFinished.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportFinished();
+            }
+        });
+        content.addView(exportFinished, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -312,6 +328,22 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(verifyLatest, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView verifyOldest = Ui.link(this, "Vérifier la plus ancienne sauvegarde");
+        verifyOldest.setTextColor(Ui.GREY);
+        verifyOldest.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                verifyOldest();
+            }
+        });
+        content.addView(verifyOldest, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView missing = Ui.link(this, "Recettes absentes d'une sauvegarde");
+        missing.setTextColor(Ui.GREY);
+        missing.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseMissing();
+            }
+        });
+        content.addView(missing, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView inventory = Ui.link(this, "Enregistrer l'inventaire des sauvegardes");
         inventory.setTextColor(Ui.GREY);
         inventory.setOnClickListener(new View.OnClickListener() {
@@ -347,11 +379,13 @@ public class BackupActivity extends Screen {
         int favoriteCount = 0;
         int noteCount = 0;
         int noStepCount = 0;
+        int doneCount = 0;
         ArrayList<String> creators = new ArrayList<String>();
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
             if (r.steps.isEmpty()) noStepCount++;
+            if (allStepsDone(r)) doneCount++;
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() == 0) continue;
             boolean known = false;
@@ -376,6 +410,9 @@ public class BackupActivity extends Screen {
         }
         if (noStepCount > 0) {
             appLine += "  ·  " + noStepCount + " sans étape";
+        }
+        if (doneCount > 0) {
+            appLine += "  ·  " + doneCount + (doneCount > 1 ? " terminées" : " terminée");
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -668,6 +705,52 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-sans-etape-", "sans étape", "Aucune recette sans étape",
                 "Toutes les recettes ont au moins une étape.", chosen);
+    }
+
+    private void exportWithSteps() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            if (!all.get(i).steps.isEmpty()) chosen.add(all.get(i));
+        }
+        exportSubset("Recettes-avec-etape-", "avec étape", "Aucune recette avec étape",
+                "Aucune recette n'a d'étape enregistrée.", chosen);
+    }
+
+    private ArrayList<String> doneStepTexts(Recipe r) {
+        ArrayList<String> out = new ArrayList<String>();
+        String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(r.id, "");
+        if (raw.length() == 0) return out;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                String value = a.optString(i, "");
+                if (value.length() > 0) out.add(value);
+            }
+        } catch (Exception e) {
+            out.clear();
+        }
+        return out;
+    }
+
+    private boolean allStepsDone(Recipe r) {
+        if (r.steps.isEmpty()) return false;
+        ArrayList<String> done = doneStepTexts(r);
+        if (done.isEmpty()) return false;
+        for (int i = 0; i < r.steps.size(); i++) {
+            if (!done.contains(r.steps.get(i))) return false;
+        }
+        return true;
+    }
+
+    private void exportFinished() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            if (allStepsDone(all.get(i))) chosen.add(all.get(i));
+        }
+        exportSubset("Recettes-terminees-", "terminée(s)", "Aucune recette terminée",
+                "Aucune recette n'a toutes ses étapes faites.", chosen);
     }
 
     private ArrayList<File> backups() {
@@ -968,6 +1051,93 @@ public class BackupActivity extends Screen {
             Ui.message(this, "Dernière sauvegarde illisible",
                     file.getName() + " : impossible de lire cette sauvegarde (" + e.getMessage() + ").");
         }
+    }
+
+    private void verifyOldest() {
+        ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        File file = files.get(files.size() - 1);
+        try {
+            BackupInfo info = readBackup(file);
+            SimpleDateFormat when = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+            Ui.message(this, "Plus ancienne sauvegarde lisible", backupSummary(info)
+                    + ".\n\n" + file.getName()
+                    + "\n" + when.format(new Date(file.lastModified()))
+                    + "  ·  " + size(file.length())
+                    + titlesText(info.titles));
+        } catch (Exception e) {
+            Ui.message(this, "Plus ancienne sauvegarde illisible",
+                    file.getName() + " : impossible de lire cette sauvegarde (" + e.getMessage() + ").");
+        }
+    }
+
+    private void chooseMissing() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        showMissingFromBackup(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void showMissingFromBackup(File file) {
+        final BackupInfo info;
+        try {
+            info = readBackup(file);
+        } catch (Exception e) {
+            Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
+            return;
+        }
+        ArrayList<String> backupIds = new ArrayList<String>();
+        ArrayList<String> backupTitles = new ArrayList<String>();
+        for (int i = 0; i < info.recipes; i++) {
+            String id = i < info.ids.size() && info.ids.get(i) != null ? info.ids.get(i) : "";
+            if (id.length() > 0) backupIds.add(id);
+            String rawTitle = i < info.titles.size() && info.titles.get(i) != null ? info.titles.get(i) : "";
+            String title = rawTitle.trim().toLowerCase(Locale.FRENCH);
+            if (title.length() > 0) backupTitles.add(title);
+        }
+        List<Recipe> current = Store.all(this);
+        ArrayList<String> missing = new ArrayList<String>();
+        for (int i = 0; i < current.size(); i++) {
+            Recipe r = current.get(i);
+            if (r.id != null && backupIds.contains(r.id)) continue;
+            String title = r.title == null ? "" : r.title.trim();
+            if (title.length() > 0 && backupTitles.contains(title.toLowerCase(Locale.FRENCH))) continue;
+            missing.add(title);
+        }
+        StringBuilder message = new StringBuilder();
+        message.append("Sauvegarde : ").append(file.getName())
+                .append("\n\n");
+        if (missing.isEmpty()) {
+            message.append("Aucune recette absente : toutes les recettes de l'application sont dans cette sauvegarde.");
+        } else {
+            message.append(missing.size())
+                    .append(missing.size() > 1 ? " recettes de l'application absentes de cette sauvegarde :\n"
+                            : " recette de l'application absente de cette sauvegarde :\n");
+            int max = Math.min(missing.size(), 10);
+            for (int i = 0; i < max; i++) {
+                String t = missing.get(i);
+                if (t == null || t.trim().length() == 0) t = "(sans titre)";
+                if (t.length() > 60) t = t.substring(0, 60) + "…";
+                message.append("- ").append(t).append("\n");
+            }
+            if (missing.size() > max) {
+                message.append("… et ").append(missing.size() - max).append(" autre(s)");
+            }
+        }
+        Ui.message(this, "Recettes absentes de la sauvegarde", message.toString());
     }
 
     private void chooseExportCategory() {
