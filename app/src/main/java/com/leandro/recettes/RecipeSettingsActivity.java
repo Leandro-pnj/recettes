@@ -102,6 +102,22 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(timesLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        final TextView removePhotoLink = Ui.link(this, "Retirer la photo");
+        removePhotoLink.setTextColor(Ui.GREY);
+        removePhotoLink.setVisibility(recipe.photo != null && recipe.photo.length() > 0 ? View.VISIBLE : View.GONE);
+        removePhotoLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.photo = "";
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.photo = "";
+                removePhotoLink.setVisibility(View.GONE);
+                Ui.message(RecipeSettingsActivity.this, "Photo retirée", "La photo a été retirée de la recette.");
+            }
+        });
+        content.addView(removePhotoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copyTitle = Ui.link(this, "Copier le titre");
         copyTitle.setTextColor(Ui.GREY);
         copyTitle.setOnClickListener(new View.OnClickListener() {
@@ -111,6 +127,14 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copySummaryLink = Ui.link(this, "Copier le résumé");
+        copySummaryLink.setTextColor(Ui.GREY);
+        copySummaryLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copySummary();
+            }
+        });
+        content.addView(copySummaryLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         if (recipe.created > 0) {
             content.addView(Ui.text(this, "Ajoutée le "
                     + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)), 16, Ui.GREY),
@@ -221,6 +245,13 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(modify, Ui.lp(this, Ui.MATCH, Ui.WRAP, 14));
+        Button duplicate = Ui.button(this, "Dupliquer la recette", false);
+        duplicate.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                duplicateRecipe();
+            }
+        });
+        content.addView(duplicate, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
 
         Button remove = Ui.button(this, "Supprimer la recette", false);
         remove.setTextColor(0xFFB00020);
@@ -259,6 +290,49 @@ public class RecipeSettingsActivity extends Screen {
             summary.append("Catégorie : ").append(r.category);
         }
         return summary.toString();
+    }
+
+    private void copySummary() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title);
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("\nRecette de @").append(recipe.creator);
+        }
+        String details = summaryText(recipe);
+        if (details.length() > 0) text.append("\n").append(details);
+        int ingredientCount = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) ingredientCount++;
+        }
+        int stepCount = recipe.steps.size();
+        text.append("\n").append(ingredientCount).append(ingredientCount > 1 ? " ingrédients" : " ingrédient")
+                .append("  ·  ").append(stepCount).append(stepCount > 1 ? " étapes" : " étape");
+        Ui.copy(this, text.toString());
+        Ui.message(this, "Résumé copié", "Le résumé est dans le presse-papiers.");
+    }
+
+    private void duplicateRecipe() {
+        Recipe source = Store.get(this, recipe.id);
+        if (source == null) source = recipe;
+        Recipe copy = new Recipe();
+        copy.title = source.title + " (copie)";
+        copy.creator = source.creator;
+        copy.photo = source.photo;
+        copy.link = source.link;
+        copy.note = source.note;
+        copy.servings = source.servings;
+        copy.prepMinutes = source.prepMinutes;
+        copy.cookMinutes = source.cookMinutes;
+        copy.category = source.category;
+        copy.openDirect = source.openDirect;
+        copy.favorite = source.favorite;
+        copy.ingredients.addAll(source.ingredients);
+        copy.steps.addAll(source.steps);
+        if (Store.save(this, copy)) {
+            Ui.message(this, "Recette dupliquée", "Une copie « " + copy.title + " » a été créée.");
+        } else {
+            Ui.message(this, "Enregistrement impossible", "La mémoire de la tablette est peut-être pleine.");
+        }
     }
 
     private void renameRecipe(final TextView titleView) {

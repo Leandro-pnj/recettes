@@ -16,6 +16,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -213,6 +214,8 @@ public class AddActivity extends Screen {
         List<Recipe> all = Store.all(this);
         int favorites = 0;
         int photos = 0;
+        int notes = 0;
+        ArrayList<String> creatorNames = new ArrayList<String>();
         String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
         int[] counts = new int[categories.length];
         int none = 0;
@@ -220,6 +223,18 @@ public class AddActivity extends Screen {
             Recipe r = all.get(i);
             if (r.favorite) favorites++;
             if (r.photo != null && r.photo.length() > 0) photos++;
+            if (r.note != null && r.note.trim().length() > 0) notes++;
+            String creator = r.creator == null ? "" : r.creator.trim();
+            if (creator.length() > 0) {
+                boolean known = false;
+                for (int j = 0; j < creatorNames.size(); j++) {
+                    if (creatorNames.get(j).equalsIgnoreCase(creator)) {
+                        known = true;
+                        break;
+                    }
+                }
+                if (!known) creatorNames.add(creator);
+            }
             boolean found = false;
             for (int j = 0; j < categories.length; j++) {
                 if (categories[j].equals(r.category)) {
@@ -234,6 +249,8 @@ public class AddActivity extends Screen {
         text.append(all.size()).append(all.size() > 1 ? " recettes" : " recette").append("\n");
         text.append(favorites).append(favorites > 1 ? " favorites" : " favorite").append("\n");
         text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
+        text.append(notes).append(" avec note").append("\n");
+        text.append(creatorNames.size()).append(creatorNames.size() > 1 ? " créateurs" : " créateur").append("\n");
         for (int j = 0; j < categories.length; j++) {
             if (counts[j] > 0) text.append("\n").append(categories[j]).append(" : ").append(counts[j]);
         }
