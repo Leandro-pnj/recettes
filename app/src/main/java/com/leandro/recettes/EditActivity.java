@@ -332,6 +332,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(capitalizeIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stripBulletsLink = Ui.link(this, "Retirer les puces des ingrédients");
+        stripBulletsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                stripIngredientBullets();
+            }
+        });
+        content.addView(stripBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -380,6 +387,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(capitalizeStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView numberStepsLink = Ui.link(this, "Numéroter les étapes");
+        numberStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                numberSteps();
+            }
+        });
+        content.addView(numberStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView unnumberStepsLink = Ui.link(this, "Retirer la numérotation des étapes");
+        unnumberStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                removeStepNumbers();
+            }
+        });
+        content.addView(unnumberStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView removeStepsDuplicates = Ui.link(this, "Supprimer les étapes en double");
         removeStepsDuplicates.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -433,6 +454,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(pasteNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView cleanNoteLink = Ui.link(this, "Nettoyer la note");
+        cleanNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cleanNote();
+            }
+        });
+        content.addView(cleanNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView reuseNoteLink = Ui.link(this, "Réutiliser une note");
+        reuseNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                reuseNote();
+            }
+        });
+        content.addView(reuseNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
@@ -1181,6 +1216,144 @@ public class EditActivity extends Screen {
         }
         videoLink.setText(value);
         Toast.makeText(this, "Lien collé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void cleanNote() {
+        if (note == null) return;
+        String before = note.getText().toString();
+        String[] lines = before.split("\n", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(lines[i].replaceAll("\\s+", " ").trim());
+        }
+        String after = sb.toString();
+        if (after.equals(before)) {
+            Toast.makeText(this, "Aucun espace en trop", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        note.setText(after);
+        Toast.makeText(this, "Note nettoyée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void reuseNote() {
+        final ArrayList<String> notes = new ArrayList<String>();
+        ArrayList<String> labels = new ArrayList<String>();
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            String value = other.note == null ? "" : other.note.trim();
+            if (value.length() == 0 || notes.contains(value)) continue;
+            notes.add(value);
+            String preview = value.length() > 40 ? value.substring(0, 40) + "…" : value;
+            labels.add(other.title + " : " + preview);
+        }
+        if (notes.isEmpty()) {
+            Ui.message(this, "Aucune note à réutiliser", "Aucune autre recette n'a de note enregistrée.");
+            return;
+        }
+        final String[] items = labels.toArray(new String[labels.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Réutiliser une note")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        applyReusedNote(notes.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void applyReusedNote(final String value) {
+        if (note.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer la note ?")
+                    .setMessage("Le texte actuel de la note sera remplacé.")
+                    .setPositiveButton("Remplacer", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            note.setText(value);
+                            Toast.makeText(EditActivity.this, "Note reprise", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        note.setText(value);
+        Toast.makeText(this, "Note reprise", Toast.LENGTH_SHORT).show();
+    }
+
+    private void numberSteps() {
+        if (steps == null) return;
+        int changed = 0;
+        int n = 1;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString();
+            if (s.trim().length() == 0) continue;
+            if (stripStepNumber(s).equals(s)) {
+                e.setText(n + ". " + s);
+                changed++;
+            }
+            n++;
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Étapes déjà numérotées", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " étapes numérotées" : " étape numérotée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void removeStepNumbers() {
+        if (steps == null) return;
+        int changed = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = stripStepNumber(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Aucune numérotation", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void stripIngredientBullets() {
+        if (ingredients == null) return;
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = stripBullet(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Aucune puce", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String stripBullet(String s) {
+        String t = s == null ? "" : s.trim();
+        String[] prefixes = {"- ", "– ", "• ", "* "};
+        for (int i = 0; i < prefixes.length; i++) {
+            if (t.startsWith(prefixes[i])) return t.substring(prefixes[i].length()).trim();
+        }
+        if (t.equals("-") || t.equals("–") || t.equals("•") || t.equals("*")) return "";
+        return s;
     }
 
     private void cleanTitleAndCreator() {
