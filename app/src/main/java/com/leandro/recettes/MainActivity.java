@@ -75,6 +75,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private TextView quickLabel;
     private boolean longOnly;
     private TextView longLabel;
+    private boolean noPhotoOnly;
+    private TextView noPhotoLabel;
     private boolean photoOnly;
     private TextView photoLabel;
     private boolean noteOnly;
@@ -94,6 +96,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
         quickOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("rapides", false);
         longOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("longues", false);
+        noPhotoOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("sansphoto", false);
         recentOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("recentes", false);
         categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
         creatorFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("crefiltre", "");
@@ -320,6 +323,19 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
         });
         extraRow.addView(longLabel);
+        noPhotoLabel = Ui.link(this, noPhotoText());
+        noPhotoLabel.setTextSize(15);
+        noPhotoLabel.setTextColor(Ui.GREY);
+        noPhotoLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        noPhotoLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                noPhotoOnly = !noPhotoOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("sansphoto", noPhotoOnly).apply();
+                noPhotoLabel.setText(noPhotoText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(noPhotoLabel);
         undoLabel = Ui.link(this, "Annuler la suppression");
         undoLabel.setTextSize(14);
         undoLabel.setTextColor(Ui.INK);
@@ -385,6 +401,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         favoritesOnly = prefs.getBoolean("favoris", false);
         quickOnly = prefs.getBoolean("rapides", false);
         longOnly = prefs.getBoolean("longues", false);
+        noPhotoOnly = prefs.getBoolean("sansphoto", false);
         photoOnly = prefs.getBoolean("photo", false);
         noteOnly = prefs.getBoolean("note", false);
         recentOnly = prefs.getBoolean("recentes", false);
@@ -541,6 +558,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         longOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("longues", false).apply();
         if (longLabel != null) longLabel.setText(longText());
+        noPhotoOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("sansphoto", false).apply();
+        if (noPhotoLabel != null) noPhotoLabel.setText(noPhotoText());
         photoOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("photo", false).apply();
         if (photoLabel != null) photoLabel.setText(photoText());
@@ -707,6 +727,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return longOnly ? "Longues : oui" : "Longues : non";
     }
 
+    private String noPhotoText() {
+        return noPhotoOnly ? "Sans photo : oui" : "Sans photo : non";
+    }
+
     private String photoText() {
         return photoOnly ? "Photo : oui" : "Photo : non";
     }
@@ -774,6 +798,64 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         Toast.makeText(this, "Ingrédients restants copiés", Toast.LENGTH_SHORT).show();
     }
 
+    private void shareTitle(Recipe r) {
+        shareText(r.title, "Partager le titre");
+    }
+
+    private void shareRemainingIngredients(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Toast.makeText(this, "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les ingrédients restants");
+    }
+
+    private void copyCheckedIngredients(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (!checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Toast.makeText(this, "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Ingrédients cochés copiés", Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean hasDoneSteps(Recipe r) {
+        String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(r.id, "");
+        if (raw.length() == 0) return false;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                if (a.optString(i, "").length() > 0) return true;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        return false;
+    }
+
+    private void clearDoneSteps(Recipe r) {
+        getSharedPreferences("etapesfaites", MODE_PRIVATE).edit().remove(r.id).apply();
+        Toast.makeText(this, "Étapes faites effacées", Toast.LENGTH_SHORT).show();
+    }
+
     private void openDaily() {
         if (animating || detail != null) return;
         if (shown.isEmpty()) {
@@ -837,6 +919,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (favoritesOnly && !r.favorite) continue;
             if (quickOnly && (totalTime(r) == 0 || totalTime(r) > 30)) continue;
             if (longOnly && totalTime(r) <= 60) continue;
+            if (noPhotoOnly && r.photo != null && r.photo.length() > 0) continue;
             if (photoOnly && (r.photo == null || r.photo.length() == 0)) continue;
             if (noteOnly && (r.note == null || r.note.trim().length() == 0)) continue;
             if (recentOnly && r.created < recentLimit) continue;
@@ -896,11 +979,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (noteLabel != null) noteLabel.setText(noteText());
         if (recentLabel != null) recentLabel.setText(recentText());
         if (longLabel != null) longLabel.setText(longText());
+        if (noPhotoLabel != null) noPhotoLabel.setText(noPhotoText());
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
         updateResumeLabel();
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
-                || favoritesOnly || quickOnly || longOnly || photoOnly || noteOnly || recentOnly
+                || favoritesOnly || quickOnly || longOnly || noPhotoOnly || photoOnly || noteOnly || recentOnly
                 || categoryFilter.length() > 0 || creatorFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
@@ -912,6 +996,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             String message = "Aucune recette ne correspond";
             if (favoritesOnly && favorites == 0) message = "Aucune recette favorite";
             else if (photoOnly) message = "Aucune recette avec photo";
+            else if (noPhotoOnly) message = "Aucune recette sans photo";
             else if (quickOnly) message = "Aucune recette rapide";
             else if (noteOnly) message = "Aucune recette avec note";
             else if (recentOnly) message = "Aucune recette récente";
@@ -1171,11 +1256,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Partager les ingrédients");
         choices.add("Partager les étapes");
         choices.add("Partager le résumé");
+        choices.add("Partager le titre");
         choices.add("Copier les ingrédients");
         if (!checkedTexts(r).isEmpty()) {
+            choices.add("Partager les ingrédients restants");
             choices.add("Copier les ingrédients restants");
+            choices.add("Copier les ingrédients cochés");
             choices.add("Réinitialiser les coches");
         }
+        if (hasDoneSteps(r)) choices.add("Réinitialiser les étapes faites");
         choices.add("Copier les étapes");
         choices.add("Copier la note");
         if (r.note != null && r.note.trim().length() > 0) {
@@ -1223,12 +1312,20 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             shareSteps(r);
                         } else if (choice.equals("Partager le résumé")) {
                             shareSummary(r);
+                        } else if (choice.equals("Partager le titre")) {
+                            shareTitle(r);
                         } else if (choice.equals("Copier les ingrédients")) {
                             copyIngredients(r);
+                        } else if (choice.equals("Partager les ingrédients restants")) {
+                            shareRemainingIngredients(r);
                         } else if (choice.equals("Copier les ingrédients restants")) {
                             copyRemainingIngredients(r);
+                        } else if (choice.equals("Copier les ingrédients cochés")) {
+                            copyCheckedIngredients(r);
                         } else if (choice.equals("Réinitialiser les coches")) {
                             resetChecked(r);
+                        } else if (choice.equals("Réinitialiser les étapes faites")) {
+                            clearDoneSteps(r);
                         } else if (choice.equals("Copier les étapes")) {
                             copySteps(r);
                         } else if (choice.equals("Copier la note")) {
