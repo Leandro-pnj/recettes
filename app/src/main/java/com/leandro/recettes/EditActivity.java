@@ -12,9 +12,11 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,6 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -36,6 +39,7 @@ public class EditActivity extends Screen {
     private EditText creator;
     private EditText videoLink;
     private EditText note;
+    private CheckBox favoriteBox;
     private EditText servings;
     private EditText prepMinutes;
     private EditText cookMinutes;
@@ -117,11 +121,24 @@ public class EditActivity extends Screen {
         content.addView(title, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         countsLabel = Ui.text(this, "", 16, Ui.GREY);
         content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        favoriteBox = new CheckBox(this);
+        favoriteBox.setText("Ajouter aux favoris");
+        favoriteBox.setTextSize(18);
+        favoriteBox.setTextColor(Ui.INK);
+        favoriteBox.setChecked(recipe.favorite);
+        content.addView(favoriteBox, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         heading("Créateur");
         creator = Ui.field(this, "Nom du créateur (facultatif)", false);
         creator.setText(recipe.creator);
         content.addView(creator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        TextView creators = Ui.link(this, "Créateurs");
+        creators.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCreator();
+            }
+        });
+        content.addView(creators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
 
         heading("Lien de la vidéo");
         videoLink = Ui.field(this, "https://... (facultatif)", false);
@@ -133,6 +150,20 @@ public class EditActivity extends Screen {
         content.addView(ingredients);
         for (String s : recipe.ingredients) addRow(ingredients, s, false);
         adder("+ Ajouter un ingrédient", ingredients, false);
+        TextView reuseIngredient = Ui.link(this, "Réutiliser un ingrédient");
+        reuseIngredient.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                reuse(false);
+            }
+        });
+        content.addView(reuseIngredient, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView doubleQuantities = Ui.link(this, "Doubler les quantités");
+        doubleQuantities.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDouble();
+            }
+        });
+        content.addView(doubleQuantities, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView clearIngredients = Ui.link(this, "Vider les ingrédients");
         clearIngredients.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -146,6 +177,13 @@ public class EditActivity extends Screen {
         content.addView(steps);
         for (String s : recipe.steps) addRow(steps, s, true);
         adder("+ Ajouter une étape", steps, true);
+        TextView reuseStep = Ui.link(this, "Réutiliser une étape");
+        reuseStep.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                reuse(true);
+            }
+        });
+        content.addView(reuseStep, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView clearSteps = Ui.link(this, "Vider les étapes");
         clearSteps.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -304,6 +342,144 @@ public class EditActivity extends Screen {
         return e;
     }
 
+    private void chooseCreator() {
+        ArrayList<String> names = new ArrayList<String>();
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            String name = other.creator == null ? "" : other.creator.trim();
+            if (name.length() > 0 && !names.contains(name)) names.add(name);
+        }
+        if (names.isEmpty()) {
+            Ui.message(this, "Aucun créateur", "Aucune autre recette n'a de créateur enregistré.");
+            return;
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = names.toArray(new String[names.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Choisir un créateur")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        creator.setText(items[which]);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void reuse(final boolean step) {
+        ArrayList<String> values = new ArrayList<String>();
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            List<String> source = step ? other.steps : other.ingredients;
+            for (int j = 0; j < source.size(); j++) {
+                String s = source.get(j);
+                if (s == null || s.trim().length() == 0) continue;
+                if (!values.contains(s)) values.add(s);
+            }
+        }
+        if (values.isEmpty()) {
+            Ui.message(this, step ? "Aucune étape à réutiliser" : "Aucun ingrédient à réutiliser",
+                    "Ajoutez d'abord une autre recette avec " + (step ? "des étapes." : "des ingrédients."));
+            return;
+        }
+        Collections.sort(values, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = values.toArray(new String[values.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle(step ? "Réutiliser une étape" : "Réutiliser un ingrédient")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        addRow(step ? steps : ingredients, items[which], step);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmDouble() {
+        boolean any = number(servings) > 0;
+        for (int i = 0; i < ingredients.getChildCount() && !any; i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            if (doubleLeadingNumber(e.getText().toString()) != null) any = true;
+        }
+        if (!any) {
+            Ui.message(this, "Rien à doubler",
+                    "Aucun nombre au début des ingrédients et aucune portion renseignée.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Doubler les quantités ?")
+                .setMessage("Les nombres au début des ingrédients et les portions seront multipliés par 2.")
+                .setPositiveButton("Doubler", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        applyDouble();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void applyDouble() {
+        int count = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String doubled = doubleLeadingNumber(e.getText().toString());
+            if (doubled != null) {
+                e.setText(doubled);
+                count++;
+            }
+        }
+        int p = number(servings);
+        if (p > 0) {
+            servings.setText(String.valueOf(p * 2));
+            count++;
+        }
+        Toast.makeText(this, count > 1 ? "Quantités doublées" : "Quantité doublée", Toast.LENGTH_SHORT).show();
+    }
+
+    private static String doubleLeadingNumber(String s) {
+        if (s == null) return null;
+        int i = 0;
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        int start = i;
+        boolean digit = false;
+        int separators = 0;
+        while (i < s.length()) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') {
+                digit = true;
+                i++;
+            } else if ((ch == '.' || ch == ',') && separators == 0) {
+                separators++;
+                i++;
+            } else {
+                break;
+            }
+        }
+        if (!digit) return null;
+        String num = s.substring(start, i);
+        boolean comma = num.indexOf(',') >= 0;
+        try {
+            double value = Double.parseDouble(num.replace(',', '.'));
+            double doubled = value * 2;
+            String out;
+            if (doubled == Math.floor(doubled) && !Double.isInfinite(doubled)) {
+                out = String.valueOf((long) doubled);
+            } else {
+                out = String.format(Locale.US, "%.2f", doubled);
+                while (out.endsWith("0")) out = out.substring(0, out.length() - 1);
+                if (out.endsWith(".")) out = out.substring(0, out.length() - 1);
+                if (comma) out = out.replace('.', ',');
+            }
+            return s.substring(0, start) + out + s.substring(i);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     private void confirmClearSteps() {
         if (steps == null || steps.getChildCount() == 0) {
             Ui.message(this, "Aucune étape", "Il n'y a aucune ligne d'étape à vider.");
@@ -401,6 +577,7 @@ public class EditActivity extends Screen {
         recipe.prepMinutes = number(prepMinutes);
         recipe.cookMinutes = number(cookMinutes);
         recipe.category = category;
+        recipe.favorite = favoriteBox != null && favoriteBox.isChecked();
     }
 
     private void showPhoto() {
