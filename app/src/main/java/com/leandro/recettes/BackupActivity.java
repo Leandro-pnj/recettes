@@ -100,6 +100,41 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportQuick, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoCategory = Ui.button(this, "Exporter les recettes sans catégorie", false);
+        exportNoCategory.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNoCategory();
+            }
+        });
+        content.addView(exportNoCategory, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportWithPhoto = Ui.button(this, "Exporter les recettes avec photo", false);
+        exportWithPhoto.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportWithPhoto();
+            }
+        });
+        content.addView(exportWithPhoto, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportRecent = Ui.button(this, "Exporter les recettes de moins de 30 jours", false);
+        exportRecent.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportRecent();
+            }
+        });
+        content.addView(exportRecent, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportModified = Ui.button(this, "Exporter les recettes modifiées", false);
+        exportModified.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportModified();
+            }
+        });
+        content.addView(exportModified, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportLong = Ui.button(this, "Exporter les recettes de plus d'une heure", false);
+        exportLong.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportLong();
+            }
+        });
+        content.addView(exportLong, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -162,6 +197,22 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(deleteOld, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView deleteVeryOld = Ui.link(this, "Supprimer les sauvegardes de plus de 90 jours");
+        deleteVeryOld.setTextColor(Ui.GREY);
+        deleteVeryOld.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteVeryOld();
+            }
+        });
+        content.addView(deleteVeryOld, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView deleteEmpty = Ui.link(this, "Supprimer les sauvegardes sans recette");
+        deleteEmpty.setTextColor(Ui.GREY);
+        deleteEmpty.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteEmpty();
+            }
+        });
+        content.addView(deleteEmpty, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView deleteUnreadable = Ui.link(this, "Supprimer les sauvegardes illisibles");
         deleteUnreadable.setTextColor(Ui.GREY);
         deleteUnreadable.setOnClickListener(new View.OnClickListener() {
@@ -178,6 +229,22 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(compare, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView compareTwo = Ui.link(this, "Comparer deux sauvegardes");
+        compareTwo.setTextColor(Ui.GREY);
+        compareTwo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCompareTwo();
+            }
+        });
+        content.addView(compareTwo, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView listBackup = Ui.link(this, "Lister les recettes d'une sauvegarde");
+        listBackup.setTextColor(Ui.GREY);
+        listBackup.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseListAll();
+            }
+        });
+        content.addView(listBackup, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView verify = Ui.link(this, "Vérifier une sauvegarde");
         verify.setTextColor(Ui.GREY);
         verify.setOnClickListener(new View.OnClickListener() {
@@ -194,6 +261,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(verifyAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView inventory = Ui.link(this, "Enregistrer l'inventaire des sauvegardes");
+        inventory.setTextColor(Ui.GREY);
+        inventory.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportInventory();
+            }
+        });
+        content.addView(inventory, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         summary = Ui.text(this, "", 17, Ui.GREY);
         content.addView(summary, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
         status = Ui.text(this, "", 18, Ui.INK);
@@ -409,6 +484,78 @@ public class BackupActivity extends Screen {
             status.setText("Export impossible : " + e.getMessage());
         }
         updateSummary();
+    }
+
+    private void exportSubset(String prefix, String description, String emptyTitle, String emptyMessage,
+                              List<Recipe> chosen) {
+        if (chosen.isEmpty()) {
+            Ui.message(this, emptyTitle, emptyMessage);
+            return;
+        }
+        try {
+            File out = writeBackup(prefix, chosen);
+            status.setText(chosen.size() + " recette(s) " + description + " exportée(s) dans :\nTéléchargements / "
+                    + out.getName());
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
+    }
+
+    private void exportNoCategory() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.category == null || r.category.length() == 0) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-categorie-", "sans catégorie", "Aucune recette sans catégorie",
+                "Toutes les recettes ont une catégorie.", chosen);
+    }
+
+    private void exportWithPhoto() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.photo != null && r.photo.length() > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-avec-photo-", "avec photo", "Aucune recette avec photo",
+                "Aucune recette n'a de photo enregistrée.", chosen);
+    }
+
+    private void exportRecent() {
+        List<Recipe> all = Store.all(this);
+        long limit = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L;
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.created > limit) chosen.add(r);
+        }
+        exportSubset("Recettes-recentes-", "récente(s)", "Aucune recette récente",
+                "Aucune recette n'a été ajoutée ces 30 derniers jours.", chosen);
+    }
+
+    private void exportModified() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.updated > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-modifiees-", "modifiée(s)", "Aucune recette modifiée",
+                "Aucune recette n'a été modifiée depuis son ajout.", chosen);
+    }
+
+    private void exportLong() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.prepMinutes + r.cookMinutes > 60) chosen.add(r);
+        }
+        exportSubset("Recettes-longues-", "de plus d'une heure", "Aucune recette longue",
+                "Aucune recette ne dépasse une heure au total.", chosen);
     }
 
     private ArrayList<File> backups() {
@@ -1011,6 +1158,267 @@ public class BackupActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void confirmDeleteEmpty() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        final ArrayList<File> empty = new ArrayList<File>();
+        for (int i = 0; i < files.size(); i++) {
+            try {
+                BackupInfo info = readBackup(files.get(i));
+                if (info.recipes == 0) empty.add(files.get(i));
+            } catch (Exception e) {
+                // les sauvegardes illisibles ont leur propre lien
+            }
+        }
+        if (empty.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde vide",
+                    "Toutes les sauvegardes lisibles contiennent au moins une recette.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les sauvegardes sans recette ?")
+                .setMessage(empty.size() + " fichier(s) lisible(s) sans recette seront supprimés de Téléchargements.\n\n"
+                        + "Les recettes de l'application ne sont pas modifiées.")
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int deleted = 0;
+                        for (int i = 0; i < empty.size(); i++) {
+                            if (empty.get(i).delete()) deleted++;
+                        }
+                        status.setText(deleted + " sauvegarde(s) vide(s) supprimée(s).");
+                        updateSummary();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmDeleteVeryOld() {
+        final ArrayList<File> old = new ArrayList<File>();
+        long limit = System.currentTimeMillis() - 90L * 24L * 60L * 60L * 1000L;
+        ArrayList<File> files = backups();
+        for (int i = 0; i < files.size(); i++) {
+            if (files.get(i).lastModified() < limit) old.add(files.get(i));
+        }
+        if (old.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde très ancienne",
+                    "Aucune sauvegarde ne date de plus de 90 jours.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les sauvegardes de plus de 90 jours ?")
+                .setMessage(old.size() + " fichier(s) de plus de 90 jours seront supprimés de Téléchargements.\n\n"
+                        + "Les recettes de l'application ne sont pas modifiées.")
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int deleted = 0;
+                        for (int i = 0; i < old.size(); i++) {
+                            if (old.get(i).delete()) deleted++;
+                        }
+                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        updateSummary();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void chooseListAll() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Lister quelle sauvegarde ?")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        listBackupTitles(files.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void listBackupTitles(File file) {
+        try {
+            BackupInfo info = readBackup(file);
+            StringBuilder sb = new StringBuilder();
+            sb.append(info.recipes).append(info.recipes > 1 ? " recettes dans " : " recette dans ")
+                    .append(file.getName()).append(" :\n\n");
+            if (info.titles.isEmpty()) {
+                sb.append("(aucune recette)");
+            } else {
+                for (int i = 0; i < info.titles.size(); i++) {
+                    String t = info.titles.get(i);
+                    if (t == null || t.trim().length() == 0) t = "(sans titre)";
+                    sb.append(i + 1).append(". ").append(t.trim()).append("\n");
+                }
+            }
+            Ui.message(this, "Recettes de la sauvegarde", sb.toString().trim());
+        } catch (Exception e) {
+            Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
+        }
+    }
+
+    private void chooseCompareTwo() {
+        final ArrayList<File> files = backups();
+        if (files.size() < 2) {
+            Ui.message(this, "Pas assez de sauvegardes",
+                    "Il faut au moins deux sauvegardes dans Téléchargements pour les comparer.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Comparer : première sauvegarde")
+                .setItems(labels(files), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        chooseCompareSecond(files, which);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void chooseCompareSecond(final ArrayList<File> files, final int first) {
+        ArrayList<File> others = new ArrayList<File>();
+        for (int i = 0; i < files.size(); i++) {
+            if (i != first) others.add(files.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Comparer : deuxième sauvegarde")
+                .setItems(labels(others), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        compareTwoBackups(files.get(first), others.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private static void addFileIdentity(BackupInfo info, ArrayList<String> ids, ArrayList<String> titles) {
+        for (int i = 0; i < info.titles.size(); i++) {
+            String title = info.titles.get(i) == null ? "" : info.titles.get(i).trim().toLowerCase(Locale.FRENCH);
+            titles.add(title);
+            String id = i < info.ids.size() && info.ids.get(i) != null ? info.ids.get(i) : "";
+            ids.add(id);
+        }
+    }
+
+    private static boolean containsRecipe(String id, String title, ArrayList<String> ids, ArrayList<String> titles) {
+        if (id != null && id.length() > 0 && ids.contains(id)) return true;
+        return title != null && title.length() > 0 && titles.contains(title);
+    }
+
+    private static void appendTitlePreview(StringBuilder message, String heading, ArrayList<String> titles) {
+        if (titles.isEmpty()) return;
+        message.append("\n\n").append(heading).append(" :\n");
+        int max = Math.min(titles.size(), 10);
+        for (int i = 0; i < max; i++) {
+            String t = titles.get(i);
+            if (t == null || t.trim().length() == 0) t = "(sans titre)";
+            if (t.length() > 60) t = t.substring(0, 60) + "…";
+            message.append("- ").append(t).append("\n");
+        }
+        if (titles.size() > max) {
+            message.append("… et ").append(titles.size() - max).append(" autre(s)");
+        }
+    }
+
+    private void compareTwoBackups(File firstFile, File secondFile) {
+        final BackupInfo first;
+        final BackupInfo second;
+        try {
+            first = readBackup(firstFile);
+            second = readBackup(secondFile);
+        } catch (Exception e) {
+            Ui.message(this, "Sauvegarde illisible",
+                    "Impossible de lire une des sauvegardes : " + e.getMessage());
+            return;
+        }
+        ArrayList<String> firstIds = new ArrayList<String>();
+        ArrayList<String> firstTitles = new ArrayList<String>();
+        ArrayList<String> secondIds = new ArrayList<String>();
+        ArrayList<String> secondTitles = new ArrayList<String>();
+        addFileIdentity(first, firstIds, firstTitles);
+        addFileIdentity(second, secondIds, secondTitles);
+        int common = 0;
+        ArrayList<String> onlyFirst = new ArrayList<String>();
+        ArrayList<String> onlySecond = new ArrayList<String>();
+        for (int i = 0; i < firstTitles.size(); i++) {
+            String id = i < firstIds.size() ? firstIds.get(i) : "";
+            String raw = i < first.titles.size() ? first.titles.get(i) : "";
+            String title = firstTitles.get(i);
+            if (containsRecipe(id, title, secondIds, secondTitles)) common++;
+            else onlyFirst.add(raw);
+        }
+        for (int i = 0; i < secondTitles.size(); i++) {
+            String id = i < secondIds.size() ? secondIds.get(i) : "";
+            String raw = i < second.titles.size() ? second.titles.get(i) : "";
+            String title = secondTitles.get(i);
+            if (!containsRecipe(id, title, firstIds, firstTitles)) onlySecond.add(raw);
+        }
+        StringBuilder message = new StringBuilder();
+        message.append("Première : ").append(firstFile.getName())
+                .append(" (").append(first.recipes).append(" recette(s))\n");
+        message.append("Deuxième : ").append(secondFile.getName())
+                .append(" (").append(second.recipes).append(" recette(s))\n\n");
+        message.append(common).append(common > 1 ? " recettes communes." : " recette commune.").append("\n");
+        message.append("Seulement dans la première : ").append(onlyFirst.size()).append(".\n");
+        message.append("Seulement dans la deuxième : ").append(onlySecond.size()).append(".");
+        appendTitlePreview(message, "Dans la première seulement", onlyFirst);
+        appendTitlePreview(message, "Dans la deuxième seulement", onlySecond);
+        Ui.message(this, "Comparaison des deux sauvegardes", message.toString());
+    }
+
+    private void exportInventory() {
+        final ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        try {
+            File dir = downloads();
+            dir.mkdirs();
+            String name = "Recettes-inventaire-"
+                    + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".txt";
+            File out = new File(dir, name);
+            SimpleDateFormat when = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+            StringBuilder text = new StringBuilder();
+            text.append("Inventaire des sauvegardes\n\n");
+            long total = 0;
+            for (int i = 0; i < files.size(); i++) {
+                File f = files.get(i);
+                total += f.length();
+                String count = "illisible";
+                try {
+                    BackupInfo info = readBackup(f);
+                    count = info.recipes + (info.recipes > 1 ? " recettes" : " recette");
+                } catch (Exception e) {
+                    // fichier illisible
+                }
+                text.append(when.format(new Date(f.lastModified()))).append("  ·  ")
+                        .append(size(f.length())).append("  ·  ").append(count)
+                        .append("\n").append(f.getName()).append("\n\n");
+            }
+            text.append(files.size()).append(files.size() > 1 ? " sauvegardes" : " sauvegarde")
+                    .append("  ·  ").append(size(total)).append(" au total\n");
+            FileOutputStream stream = new FileOutputStream(out);
+            try {
+                stream.write(text.toString().getBytes("UTF-8"));
+            } finally {
+                stream.close();
+            }
+            MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
+            status.setText("Inventaire enregistré dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Inventaire impossible : " + e.getMessage());
+        }
+        updateSummary();
     }
 
     private void chooseCompare() {
