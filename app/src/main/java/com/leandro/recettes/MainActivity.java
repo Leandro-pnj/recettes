@@ -973,6 +973,75 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return trimmed.split("\\s+").length;
     }
 
+    private void viewIngredientSections(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (!s.endsWith(":")) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(s);
+        }
+        if (text.length() == 0) {
+            Ui.message(this, "Sections d'ingrédients", "Cette recette n'a aucune section d'ingrédients.");
+            return;
+        }
+        Ui.message(this, "Sections d'ingrédients", text.toString());
+    }
+
+    private void copyIngredientSections(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (!s.endsWith(":")) continue;
+            text.append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Sections d'ingrédients", "Cette recette n'a aucune section d'ingrédients.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Sections copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void checkAllIngredients(Recipe r) {
+        JSONArray a = new JSONArray();
+        int count = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            a.put(s);
+            count++;
+        }
+        if (count == 0) {
+            Ui.message(this, "Ingrédients", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        checkedPrefs().edit().putString(r.id, a.toString()).apply();
+        Toast.makeText(this, "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+    }
+
+    private void countNoteWordsFromGrid(Recipe r) {
+        int words = wordCount(r.note);
+        if (words == 0) {
+            Ui.message(this, "Note", "Cette recette n'a pas de note.");
+            return;
+        }
+        Ui.message(this, "Mots de la note", "La note contient " + words + (words > 1 ? " mots." : " mot."));
+    }
+
+    private void countNoteCharactersFromGrid(Recipe r) {
+        String note = r.note == null ? "" : r.note.trim();
+        if (note.length() == 0) {
+            Ui.message(this, "Note", "Cette recette n'a pas de note.");
+            return;
+        }
+        int lines = note.split("\\r?\\n", -1).length;
+        Ui.message(this, "Caractères de la note", "La note contient " + note.length()
+                + (note.length() > 1 ? " caractères" : " caractère") + " sur " + lines
+                + (lines > 1 ? " lignes." : " ligne."));
+    }
+
     private String shoppingListText(Recipe r) {
         ArrayList<String> checkedList = checkedTexts(r);
         StringBuilder text = new StringBuilder();
@@ -1643,6 +1712,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Compter les ingrédients");
         choices.add("Compter les étapes");
         choices.add("Compter les mots");
+        choices.add("Voir les sections d'ingrédients");
+        choices.add("Copier les sections d'ingrédients");
+        choices.add("Marquer tous les ingrédients comme cochés");
         choices.add("Copier la liste de courses");
         choices.add("Partager la liste de courses");
         if (!checkedTexts(r).isEmpty()) {
@@ -1672,6 +1744,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (r.note != null && r.note.trim().length() > 0) {
             choices.add("Voir la note");
             choices.add("Partager la note");
+            choices.add("Compter les mots de la note");
+            choices.add("Compter les caractères de la note");
         }
         choices.add("Modifier la note");
         if (r.note != null && r.note.trim().length() > 0) choices.add("Effacer la note");
@@ -1725,6 +1799,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             countStepsFromGrid(r);
                         } else if (choice.equals("Compter les mots")) {
                             countWordsFromGrid(r);
+                        } else if (choice.equals("Voir les sections d'ingrédients")) {
+                            viewIngredientSections(r);
+                        } else if (choice.equals("Copier les sections d'ingrédients")) {
+                            copyIngredientSections(r);
+                        } else if (choice.equals("Marquer tous les ingrédients comme cochés")) {
+                            checkAllIngredients(r);
                         } else if (choice.equals("Copier la liste de courses")) {
                             copyShoppingListFromGrid(r);
                         } else if (choice.equals("Partager la liste de courses")) {
@@ -1769,6 +1849,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             viewNote(r);
                         } else if (choice.equals("Partager la note")) {
                             shareNote(r);
+                        } else if (choice.equals("Compter les mots de la note")) {
+                            countNoteWordsFromGrid(r);
+                        } else if (choice.equals("Compter les caractères de la note")) {
+                            countNoteCharactersFromGrid(r);
                         } else if (choice.equals("Modifier la note")) {
                             editNote(r);
                         } else if (choice.equals("Effacer la note")) {
