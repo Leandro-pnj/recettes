@@ -150,6 +150,15 @@ public class EditActivity extends Screen {
         content.addView(ingredients);
         for (String s : recipe.ingredients) addRow(ingredients, s, false);
         adder("+ Ajouter un ingrédient", ingredients, false);
+        TextView addSection = Ui.link(this, "+ Titre de section");
+        addSection.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                EditText e = addRow(ingredients, "Nouveau titre :", false);
+                e.requestFocus();
+                e.setSelection(e.getText().length());
+            }
+        });
+        content.addView(addSection, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView reuseIngredient = Ui.link(this, "Réutiliser un ingrédient");
         reuseIngredient.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -164,6 +173,34 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(doubleQuantities, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView halfQuantities = Ui.link(this, "Diviser les quantités par 2");
+        halfQuantities.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmHalf();
+            }
+        });
+        content.addView(halfQuantities, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView duplicates = Ui.link(this, "Ingrédients en double");
+        duplicates.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showDuplicates();
+            }
+        });
+        content.addView(duplicates, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView cleanSpaces = Ui.link(this, "Nettoyer les espaces");
+        cleanSpaces.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cleanSpaces();
+            }
+        });
+        content.addView(cleanSpaces, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView replaceWord = Ui.link(this, "Remplacer un mot");
+        replaceWord.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                askReplace();
+            }
+        });
+        content.addView(replaceWord, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView clearIngredients = Ui.link(this, "Vider les ingrédients");
         clearIngredients.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -441,6 +478,10 @@ public class EditActivity extends Screen {
     }
 
     private static String doubleLeadingNumber(String s) {
+        return scaleLeadingNumber(s, 2);
+    }
+
+    private static String scaleLeadingNumber(String s, double factor) {
         if (s == null) return null;
         int i = 0;
         while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
@@ -464,12 +505,12 @@ public class EditActivity extends Screen {
         boolean comma = num.indexOf(',') >= 0;
         try {
             double value = Double.parseDouble(num.replace(',', '.'));
-            double doubled = value * 2;
+            double scaled = value * factor;
             String out;
-            if (doubled == Math.floor(doubled) && !Double.isInfinite(doubled)) {
-                out = String.valueOf((long) doubled);
+            if (scaled == Math.floor(scaled) && !Double.isInfinite(scaled)) {
+                out = String.valueOf((long) scaled);
             } else {
-                out = String.format(Locale.US, "%.2f", doubled);
+                out = String.format(Locale.US, "%.2f", scaled);
                 while (out.endsWith("0")) out = out.substring(0, out.length() - 1);
                 if (out.endsWith(".")) out = out.substring(0, out.length() - 1);
                 if (comma) out = out.replace('.', ',');
@@ -478,6 +519,172 @@ public class EditActivity extends Screen {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    private void confirmHalf() {
+        boolean any = number(servings) > 0;
+        for (int i = 0; i < ingredients.getChildCount() && !any; i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            if (scaleLeadingNumber(e.getText().toString(), 0.5) != null) any = true;
+        }
+        if (!any) {
+            Ui.message(this, "Rien à diviser",
+                    "Aucun nombre au début des ingrédients et aucune portion renseignée.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Diviser les quantités par 2 ?")
+                .setMessage("Les nombres au début des ingrédients et les portions seront divisés par 2.")
+                .setPositiveButton("Diviser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        applyHalf();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void applyHalf() {
+        int count = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String halved = scaleLeadingNumber(e.getText().toString(), 0.5);
+            if (halved != null) {
+                e.setText(halved);
+                count++;
+            }
+        }
+        int p = number(servings);
+        if (p > 0) {
+            servings.setText(String.valueOf(Math.max(1, p / 2)));
+            count++;
+        }
+        Toast.makeText(this, count > 1 ? "Quantités divisées" : "Quantité divisée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void showDuplicates() {
+        ArrayList<String> values = new ArrayList<String>();
+        ArrayList<String> keys = new ArrayList<String>();
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            values.add(s);
+            keys.add(s.toLowerCase(Locale.FRENCH));
+        }
+        ArrayList<String> dups = new ArrayList<String>();
+        ArrayList<Integer> counts = new ArrayList<Integer>();
+        for (int i = 0; i < values.size(); i++) {
+            boolean already = false;
+            for (int k = 0; k < i; k++) {
+                if (keys.get(k).equals(keys.get(i))) {
+                    already = true;
+                    break;
+                }
+            }
+            if (already) continue;
+            int count = 0;
+            for (int j = 0; j < keys.size(); j++) {
+                if (keys.get(j).equals(keys.get(i))) count++;
+            }
+            if (count > 1) {
+                dups.add(values.get(i));
+                counts.add(count);
+            }
+        }
+        if (dups.isEmpty()) {
+            Ui.message(this, "Aucun doublon", "Aucun ingrédient n'est présent plusieurs fois.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < dups.size(); i++) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("- ").append(dups.get(i)).append("  (x").append(counts.get(i)).append(")");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients en double")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void cleanSpaces() {
+        int changed = cleanBox(ingredients) + cleanBox(steps);
+        if (changed == 0) {
+            Toast.makeText(this, "Aucun espace en trop", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " lignes nettoyées" : " ligne nettoyée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private int cleanBox(LinearLayout box) {
+        int changed = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) box.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = before.replaceAll("\\s+", " ").trim();
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private void askReplace() {
+        LinearLayout box = Ui.column(this);
+        final EditText from = Ui.field(this, "Mot à chercher", false);
+        final EditText to = Ui.field(this, "Remplacer par", false);
+        box.addView(from, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        box.addView(to, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Remplacer un mot")
+                .setView(box)
+                .setPositiveButton("Remplacer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String search = from.getText().toString();
+                if (search.length() == 0) {
+                    from.setError("Entrez un mot");
+                    return;
+                }
+                String replacement = to.getText().toString();
+                int changed = replaceIn(ingredients, search, replacement)
+                        + replaceIn(steps, search, replacement);
+                String currentNote = note.getText().toString();
+                String newNote = currentNote.replace(search, replacement);
+                if (!newNote.equals(currentNote)) {
+                    note.setText(newNote);
+                    changed++;
+                }
+                dialog.dismiss();
+                if (changed == 0) {
+                    Toast.makeText(EditActivity.this, "Aucune ligne modifiée", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(EditActivity.this,
+                            changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private int replaceIn(LinearLayout box, String from, String to) {
+        int changed = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) box.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = before.replace(from, to);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        return changed;
     }
 
     private void confirmClearSteps() {
