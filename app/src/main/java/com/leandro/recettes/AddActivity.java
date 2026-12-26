@@ -85,10 +85,12 @@ public class AddActivity extends Screen {
         int favorites = 0;
         int notes = 0;
         int photos = 0;
+        int noCategory = 0;
         for (int i = 0; i < all.size(); i++) {
             if (all.get(i).favorite) favorites++;
             if (all.get(i).note != null && all.get(i).note.trim().length() > 0) notes++;
             if (all.get(i).photo != null && all.get(i).photo.length() > 0) photos++;
+            if (all.get(i).category == null || all.get(i).category.length() == 0) noCategory++;
         }
         String countLine = total + (total > 1 ? " recettes enregistrées" : " recette enregistrée");
         if (favorites > 0) {
@@ -100,10 +102,18 @@ public class AddActivity extends Screen {
         if (photos > 0) {
             countLine += "  ·  " + photos + " avec photo";
         }
+        if (noCategory > 0) {
+            countLine += "  ·  " + noCategory + " sans catégorie";
+        }
         content.addView(Ui.text(this, countLine, 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(Ui.text(this, freeSpaceText(), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        String version = appVersion();
+        if (version.length() > 0) {
+            content.addView(Ui.text(this, "Version : " + version, 16, Ui.GREY),
+                    Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        }
         big("Depuis TikTok", new View.OnClickListener() {
             public void onClick(View v) {
                 show(LINK);
@@ -201,6 +211,15 @@ public class AddActivity extends Screen {
                 .show();
     }
 
+    private String appVersion() {
+        try {
+            String value = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return value == null ? "" : value;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private static String freeSpaceText() {
         try {
             File path = Environment.getExternalStorageDirectory();
@@ -225,6 +244,9 @@ public class AddActivity extends Screen {
         int favorites = 0;
         int photos = 0;
         int notes = 0;
+        int quick = 0;
+        int ingTotal = 0;
+        int stepTotal = 0;
         ArrayList<String> creatorNames = new ArrayList<String>();
         String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
         int[] counts = new int[categories.length];
@@ -234,6 +256,14 @@ public class AddActivity extends Screen {
             if (r.favorite) favorites++;
             if (r.photo != null && r.photo.length() > 0) photos++;
             if (r.note != null && r.note.trim().length() > 0) notes++;
+            int time = r.prepMinutes + r.cookMinutes;
+            if (time > 0 && time <= 30) quick++;
+            int ing = 0;
+            for (int j = 0; j < r.ingredients.size(); j++) {
+                if (!r.ingredients.get(j).endsWith(":")) ing++;
+            }
+            ingTotal += ing;
+            stepTotal += r.steps.size();
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() > 0) {
                 boolean known = false;
@@ -260,7 +290,15 @@ public class AddActivity extends Screen {
         text.append(favorites).append(favorites > 1 ? " favorites" : " favorite").append("\n");
         text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
         text.append(notes).append(" avec note").append("\n");
+        text.append(quick).append(" rapides (30 min ou moins)").append("\n");
         text.append(creatorNames.size()).append(creatorNames.size() > 1 ? " créateurs" : " créateur").append("\n");
+        if (!all.isEmpty()) {
+            int ingAvg = Math.round((float) ingTotal / all.size());
+            int stepAvg = Math.round((float) stepTotal / all.size());
+            text.append("Moyenne : ").append(ingAvg).append(ingAvg > 1 ? " ingrédients" : " ingrédient")
+                    .append("  ·  ").append(stepAvg).append(stepAvg > 1 ? " étapes" : " étape")
+                    .append(" par recette").append("\n");
+        }
         for (int j = 0; j < categories.length; j++) {
             if (counts[j] > 0) text.append("\n").append(categories[j]).append(" : ").append(counts[j]);
         }
@@ -276,7 +314,8 @@ public class AddActivity extends Screen {
                         + "Écrire à la main : remplissez vous-même le titre, les ingrédients et les étapes. Chaque ligne peut être déplacée, dupliquée ou supprimée avec les petits boutons à sa droite.\n\n"
                         + "Champs de la recette : dans l'écran de modification, « Créateur » note l'auteur de la recette (le @ du début est retiré), « Portions » le nombre de personnes, « Préparation » et « Cuisson » les durées en minutes, « Catégorie » classe la recette, et « Note » garde une astuce ou un souvenir. Tous sont facultatifs et enregistrés avec la recette.\n\n"
                         + "Dans l'accueil, un appui long sur une recette permet de la modifier, la classer, la partager, la supprimer ou de régler ses options. Pensez à sauvegarder vos recettes de temps en temps.\n\n"
-                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP rangé dans Téléchargements, permet de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.")
+                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP rangé dans Téléchargements, permet de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.\n\n"
+                        + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes (Petit, Normal, Grand, Très grand), « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette, « Colonnes en portrait » choisit 2 ou 3 colonnes sur l'accueil, et « Réinitialiser les réglages d'affichage » remet ces trois réglages à leur valeur de départ.")
                 .setPositiveButton("Fermer", null)
                 .show();
     }
