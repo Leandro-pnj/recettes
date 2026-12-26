@@ -131,6 +131,13 @@ public class EditActivity extends Screen {
         content.addView(ingredients);
         for (String s : recipe.ingredients) addRow(ingredients, s, false);
         adder("+ Ajouter un ingrédient", ingredients, false);
+        TextView clearIngredients = Ui.link(this, "Vider les ingrédients");
+        clearIngredients.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearIngredients();
+            }
+        });
+        content.addView(clearIngredients, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -267,6 +274,24 @@ public class EditActivity extends Screen {
         box.addView(row, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         updateCounts();
         return e;
+    }
+
+    private void confirmClearIngredients() {
+        if (ingredients == null || ingredients.getChildCount() == 0) {
+            Ui.message(this, "Aucun ingrédient", "Il n'y a aucune ligne d'ingrédient à vider.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Vider les ingrédients ?")
+                .setMessage("Toutes les lignes d'ingrédients seront effacées.")
+                .setPositiveButton("Vider", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        ingredients.removeAllViews();
+                        updateCounts();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void updateCounts() {

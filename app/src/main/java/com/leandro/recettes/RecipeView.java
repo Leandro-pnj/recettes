@@ -64,6 +64,8 @@ final class RecipeView extends LinearLayout {
     private TextView shareRemaining;
     private TextToSpeech tts;
     private boolean ttsReady;
+    private String pendingSpeech;
+    private float pendingRate = 1.0f;
     private CountDownTimer timer;
     private int timerPage = -1;
     private long timerRemaining = 0;
@@ -539,24 +541,59 @@ final class RecipeView extends LinearLayout {
 
     private void toggleSpeak(final String text, String label) {
         if (tts == null) {
-            tts = new TextToSpeech(getContext(), new TextToSpeech.OnInitListener() {
-                public void onInit(int status) {
-                    if (tts == null) return;
-                    if (status == TextToSpeech.SUCCESS) {
-                        ttsReady = true;
-                        tts.setLanguage(Locale.FRENCH);
-                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
-                    } else {
-                        Ui.message(getContext(), "Lecture impossible",
-                                "La synthèse vocale n'est pas disponible sur cette tablette.");
-                    }
-                }
-            });
+            pendingSpeech = text;
+            pendingRate = 1.0f;
+            ensureTts();
             return;
         }
-        if (!ttsReady) return;
+        if (!ttsReady) {
+            pendingSpeech = text;
+            pendingRate = 1.0f;
+            return;
+        }
         if (tts.isSpeaking()) tts.stop();
-        else tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+        else {
+            tts.setSpeechRate(1.0f);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+        }
+    }
+
+    private void speakSlow(final String text) {
+        if (tts == null) {
+            pendingSpeech = text;
+            pendingRate = 0.7f;
+            ensureTts();
+            return;
+        }
+        if (!ttsReady) {
+            pendingSpeech = text;
+            pendingRate = 0.7f;
+            return;
+        }
+        if (tts.isSpeaking()) tts.stop();
+        tts.setSpeechRate(0.7f);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+    }
+
+    private void ensureTts() {
+        tts = new TextToSpeech(getContext(), new TextToSpeech.OnInitListener() {
+            public void onInit(int status) {
+                if (tts == null) return;
+                if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                    tts.setLanguage(Locale.FRENCH);
+                    String pending = pendingSpeech;
+                    pendingSpeech = null;
+                    if (pending != null) {
+                        tts.setSpeechRate(pendingRate);
+                        tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null);
+                    }
+                } else {
+                    Ui.message(getContext(), "Lecture impossible",
+                            "La synthèse vocale n'est pas disponible sur cette tablette.");
+                }
+            }
+        });
     }
 
     private void stopSpeaking() {
@@ -859,6 +896,13 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(speak);
+                TextView slow = Ui.link(c, "Lire lentement");
+                slow.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        speakSlow(step);
+                    }
+                });
+                content.addView(slow);
                 TextView copyStep = Ui.link(c, "Copier cette étape");
                 copyStep.setOnClickListener(new OnClickListener() {
                     public void onClick(View v) {

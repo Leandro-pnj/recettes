@@ -92,6 +92,14 @@ public class AddActivity extends Screen {
                 openEdit(new Recipe(), "");
             }
         });
+        TextView help = Ui.link(this, "Aide");
+        help.setTextColor(Ui.GREY);
+        help.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showHelp();
+            }
+        });
+        content.addView(help, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
         TextView backup = Ui.link(this, "Sauvegarde de mes recettes");
         backup.setTextColor(Ui.GREY);
         backup.setOnClickListener(new View.OnClickListener() {
@@ -154,6 +162,17 @@ public class AddActivity extends Screen {
                     }
                 })
                 .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void showHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Aide")
+                .setMessage("Depuis TikTok : copiez le lien d'une vidéo dans TikTok (Partager puis Copier le lien), touchez « Depuis TikTok », collez le lien puis « Importer ». La recette est remplie si la légende contient les ingrédients et les étapes.\n\n"
+                        + "Coller un texte : copiez un texte qui contient la recette (par exemple un commentaire), touchez « Coller un texte », collez-le puis « Créer la recette ».\n\n"
+                        + "Écrire à la main : remplissez vous-même le titre, les ingrédients et les étapes. Chaque ligne peut être déplacée, dupliquée ou supprimée avec les petits boutons à sa droite.\n\n"
+                        + "Dans l'accueil, un appui long sur une recette permet de la modifier, la classer, la partager, la supprimer ou de régler ses options. Pensez à sauvegarder vos recettes de temps en temps.")
+                .setPositiveButton("Fermer", null)
                 .show();
     }
 

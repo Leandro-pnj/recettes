@@ -135,9 +135,20 @@ public class BackupActivity extends Screen {
 
     private void updateSummary() {
         if (summary == null) return;
+        List<Recipe> all = Store.all(this);
+        ArrayList<String> seenPhotos = new ArrayList<String>();
+        int photoCount = 0;
+        for (Recipe r : all) {
+            if (r.photo.length() > 0 && !seenPhotos.contains(r.photo) && Images.file(this, r.photo).isFile()) {
+                seenPhotos.add(r.photo);
+                photoCount++;
+            }
+        }
+        String appLine = "Dans l'application : " + all.size() + (all.size() > 1 ? " recettes" : " recette")
+                + "  ·  " + photoCount + (photoCount > 1 ? " photos" : " photo");
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            summary.setText("Aucune sauvegarde dans Téléchargements");
+            summary.setText("Aucune sauvegarde dans Téléchargements\n" + appLine);
             return;
         }
         long total = 0;
@@ -152,6 +163,7 @@ public class BackupActivity extends Screen {
         if (days > 7) {
             text.append("\nDernière sauvegarde il y a ").append(days).append(" jours : pensez à exporter à nouveau.");
         }
+        text.append("\n").append(appLine);
         summary.setText(text.toString());
     }
 
@@ -256,7 +268,29 @@ public class BackupActivity extends Screen {
                 .show();
     }
 
-    private int[] readBackup(File file) throws Exception {
+    private static class BackupInfo {
+        int recipes;
+        int photos;
+        List<String> titles = new ArrayList<String>();
+    }
+
+    private static String titlesText(List<String> titles) {
+        if (titles.isEmpty()) return "";
+        StringBuilder text = new StringBuilder("\n\nRecettes :\n");
+        int max = Math.min(titles.size(), 10);
+        for (int i = 0; i < max; i++) {
+            String t = titles.get(i);
+            if (t == null || t.trim().length() == 0) t = "(sans titre)";
+            if (t.length() > 60) t = t.substring(0, 60) + "…";
+            text.append("- ").append(t).append("\n");
+        }
+        if (titles.size() > max) {
+            text.append("… et ").append(titles.size() - max).append(" autre(s)");
+        }
+        return text.toString();
+    }
+
+    private BackupInfo readBackup(File file) throws Exception {
         String json = null;
         int photos = 0;
         ZipInputStream zip = new ZipInputStream(new FileInputStream(file));
@@ -274,24 +308,26 @@ public class BackupActivity extends Screen {
             zip.close();
         }
         if (json == null) throw new Exception("ce fichier n'est pas une sauvegarde");
-        int count = Store.fromJsonText(json).size();
-        return new int[]{count, photos};
+        List<Recipe> list = Store.fromJsonText(json);
+        BackupInfo info = new BackupInfo();
+        info.recipes = list.size();
+        info.photos = photos;
+        for (Recipe r : list) info.titles.add(r.title);
+        return info;
     }
 
     private void verifyAndChoose(final File file) {
-        final int total;
-        final int photoCount;
+        final BackupInfo info;
         try {
-            int[] info = readBackup(file);
-            total = info[0];
-            photoCount = info[1];
+            info = readBackup(file);
         } catch (Exception e) {
             Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Sauvegarde vérifiée")
-                .setMessage(total + " recette(s) et " + photoCount + " photo(s) trouvée(s).\n\n"
+                .setMessage(info.recipes + " recette(s) et " + info.photos + " photo(s) trouvée(s)."
+                        + titlesText(info.titles) + "\n\n"
                         + "« Fusionner » garde vos recettes actuelles et ajoute celles du fichier. "
                         + "« Remplacer tout » remplace toute votre liste ; une sauvegarde de sécurité sera créée avant.")
                 .setPositiveButton("Fusionner", new DialogInterface.OnClickListener() {
@@ -327,9 +363,9 @@ public class BackupActivity extends Screen {
 
     private void verifyOnly(File file) {
         try {
-            int[] info = readBackup(file);
-            Ui.message(this, "Sauvegarde lisible", info[0] + " recette(s) et " + info[1]
-                    + " photo(s) trouvée(s).\n\n" + file.getName());
+            BackupInfo info = readBackup(file);
+            Ui.message(this, "Sauvegarde lisible", info.recipes + " recette(s) et " + info.photos
+                    + " photo(s) trouvée(s).\n\n" + file.getName() + titlesText(info.titles));
         } catch (Exception e) {
             Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
         }
