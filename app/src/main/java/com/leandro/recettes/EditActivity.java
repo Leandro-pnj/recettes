@@ -120,6 +120,36 @@ public class EditActivity extends Screen {
         title = Ui.field(this, "Nom de la recette", false);
         title.setText(recipe.title);
         content.addView(title, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        final TextView titleCount = Ui.text(this, charCountText(title.getText().toString()), 15, Ui.GREY);
+        titleCount.setVisibility(title.getText().toString().trim().length() > 0 ? View.VISIBLE : View.GONE);
+        title.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            public void afterTextChanged(Editable s) {
+                boolean has = s.toString().trim().length() > 0;
+                titleCount.setText(charCountText(s.toString()));
+                titleCount.setVisibility(has ? View.VISIBLE : View.GONE);
+            }
+        });
+        content.addView(titleCount, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView copyTitleLink = Ui.link(this, "Copier le titre");
+        copyTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyCurrentTitle();
+            }
+        });
+        content.addView(copyTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView cleanTitleCreator = Ui.link(this, "Nettoyer le titre et le créateur");
+        cleanTitleCreator.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cleanTitleAndCreator();
+            }
+        });
+        content.addView(cleanTitleCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         countsLabel = Ui.text(this, "", 16, Ui.GREY);
         content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         favoriteBox = new CheckBox(this);
@@ -140,6 +170,14 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(creators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView clearCreator = Ui.link(this, "Effacer le créateur");
+        clearCreator.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                creator.setText("");
+                creator.requestFocus();
+            }
+        });
+        content.addView(clearCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Lien de la vidéo");
         videoLink = Ui.field(this, "https://... (facultatif)", false);
@@ -1002,6 +1040,44 @@ public class EditActivity extends Screen {
         return words + (words > 1 ? " mots" : " mot");
     }
 
+    private static String charCountText(String s) {
+        String value = s == null ? "" : s.trim();
+        if (value.length() == 0) return "";
+        return value.length() + (value.length() > 1 ? " caractères" : " caractère");
+    }
+
+    private void copyCurrentTitle() {
+        String value = title == null ? "" : title.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun titre", "Écrivez d'abord un titre.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Titre copié", Toast.LENGTH_SHORT).show();
+    }
+
+    private void cleanTitleAndCreator() {
+        int changed = 0;
+        if (title != null) {
+            String before = title.getText().toString();
+            String after = before.replaceAll("\\s+", " ").trim();
+            if (!after.equals(before)) {
+                title.setText(after);
+                changed++;
+            }
+        }
+        if (creator != null) {
+            String before = creator.getText().toString();
+            String after = before.replaceAll("\\s+", " ").trim();
+            if (!after.equals(before)) {
+                creator.setText(after);
+                changed++;
+            }
+        }
+        Toast.makeText(this, changed == 0 ? "Aucun espace en trop" : "Titre et créateur nettoyés",
+                Toast.LENGTH_SHORT).show();
+    }
+
     private void cleanSpaces() {
         int changed = cleanBox(ingredients) + cleanBox(steps);
         if (changed == 0) {
@@ -1239,8 +1315,20 @@ public class EditActivity extends Screen {
         if (countsLabel == null) return;
         int ing = ingredients == null ? 0 : ingredients.getChildCount();
         int st = steps == null ? 0 : steps.getChildCount();
-        countsLabel.setText(ing + (ing > 1 ? " ingrédients" : " ingrédient")
-                + "  ·  " + st + (st > 1 ? " étapes" : " étape"));
+        int empty = countEmpty(ingredients) + countEmpty(steps);
+        String label = ing + (ing > 1 ? " ingrédients" : " ingrédient")
+                + "  ·  " + st + (st > 1 ? " étapes" : " étape");
+        if (empty > 0) label += "  ·  " + empty + (empty > 1 ? " lignes vides" : " ligne vide");
+        countsLabel.setText(label);
+    }
+
+    private static int countEmpty(LinearLayout box) {
+        if (box == null) return 0;
+        int empty = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            if (rowText(box.getChildAt(i)).trim().length() == 0) empty++;
+        }
+        return empty;
     }
 
     private TextView small(String label, View.OnClickListener click) {
