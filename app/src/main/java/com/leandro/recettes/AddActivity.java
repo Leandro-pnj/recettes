@@ -16,6 +16,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -217,6 +219,86 @@ public class AddActivity extends Screen {
         addResetLink("Réinitialiser le dernier minuteur", "minuteur", null,
                 "Réinitialiser le dernier minuteur ?",
                 "La durée du dernier minuteur utilisé sera oubliée.");
+        TextView resetFavorites = Ui.link(this, "Réinitialiser les favoris");
+        resetFavorites.setTextColor(Ui.GREY);
+        resetFavorites.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetFavorites();
+            }
+        });
+        content.addView(resetFavorites, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetSort = Ui.link(this, "Réinitialiser le tri");
+        resetSort.setTextColor(Ui.GREY);
+        resetSort.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetSort();
+            }
+        });
+        content.addView(resetSort, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView forgetLast = Ui.link(this, "Oublier la dernière recette ouverte");
+        forgetLast.setTextColor(Ui.GREY);
+        forgetLast.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmForgetLast();
+            }
+        });
+        content.addView(forgetLast, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetFavorites() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les favoris ?")
+                .setMessage("Toutes les recettes seront retirées des favoris.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.favorite) {
+                                r.favorite = false;
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucun favori", "Aucune recette n'est dans les favoris.");
+                        } else {
+                            Ui.message(AddActivity.this, "Favoris réinitialisés",
+                                    changed + (changed > 1 ? " recettes retirées des favoris."
+                                            : " recette retirée des favoris."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmResetSort() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser le tri ?")
+                .setMessage("L'accueil reprendra l'ordre par défaut : les plus récentes d'abord.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("accueil", MODE_PRIVATE).edit().remove("tri").apply();
+                        Toast.makeText(AddActivity.this, "Tri réinitialisé", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmForgetLast() {
+        new AlertDialog.Builder(this)
+                .setTitle("Oublier la dernière recette ouverte ?")
+                .setMessage("Le lien « Reprendre » de l'accueil disparaîtra.")
+                .setPositiveButton("Oublier", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("accueil", MODE_PRIVATE).edit().remove("derniere").apply();
+                        Toast.makeText(AddActivity.this, "Dernière recette oubliée", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void addResetLink(String label, final String prefsName, final String[] keys,
@@ -306,6 +388,8 @@ public class AddActivity extends Screen {
         int quick = 0;
         int ingTotal = 0;
         int stepTotal = 0;
+        int stepsDone = 0;
+        SharedPreferences donePrefs = getSharedPreferences("etapesfaites", MODE_PRIVATE);
         ArrayList<String> creatorNames = new ArrayList<String>();
         String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
         int[] counts = new int[categories.length];
@@ -323,6 +407,22 @@ public class AddActivity extends Screen {
             }
             ingTotal += ing;
             stepTotal += r.steps.size();
+            String doneRaw = donePrefs.getString(r.id, "");
+            if (doneRaw.length() > 0) {
+                try {
+                    JSONArray doneArray = new JSONArray(doneRaw);
+                    for (int m = 0; m < doneArray.length(); m++) {
+                        String doneValue = doneArray.optString(m, "");
+                        for (int n = 0; n < r.steps.size(); n++) {
+                            if (r.steps.get(n).equals(doneValue)) {
+                                stepsDone++;
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                }
+            }
             String creator = r.creator == null ? "" : r.creator.trim();
             if (creator.length() > 0) {
                 boolean known = false;
@@ -351,6 +451,11 @@ public class AddActivity extends Screen {
         text.append(notes).append(" avec note").append("\n");
         text.append(quick).append(" rapides (30 min ou moins)").append("\n");
         text.append(creatorNames.size()).append(creatorNames.size() > 1 ? " créateurs" : " créateur").append("\n");
+        if (stepsDone == 0) {
+            text.append("Aucune étape faite").append("\n");
+        } else {
+            text.append(stepsDone).append(stepsDone > 1 ? " étapes faites" : " étape faite").append("\n");
+        }
         if (!all.isEmpty()) {
             int ingAvg = Math.round((float) ingTotal / all.size());
             int stepAvg = Math.round((float) stepTotal / all.size());
@@ -374,7 +479,8 @@ public class AddActivity extends Screen {
                         + "Champs de la recette : dans l'écran de modification, « Créateur » note l'auteur de la recette (le @ du début est retiré), « Portions » le nombre de personnes, « Préparation » et « Cuisson » les durées en minutes, « Catégorie » classe la recette, et « Note » garde une astuce ou un souvenir. Tous sont facultatifs et enregistrés avec la recette.\n\n"
                         + "Dans l'accueil, un appui long sur une recette permet de la modifier, la classer, la partager, la supprimer ou de régler ses options. Pensez à sauvegarder vos recettes de temps en temps.\n\n"
                         + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP rangé dans Téléchargements, permet de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.\n\n"
-                        + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes (Petit, Normal, Grand, Très grand), « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette, « Colonnes en portrait » choisit 2 ou 3 colonnes sur l'accueil, et « Réinitialiser les réglages d'affichage » remet ces trois réglages à leur valeur de départ.")
+                        + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes (Petit, Normal, Grand, Très grand), « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette, « Colonnes en portrait » choisit 2 ou 3 colonnes sur l'accueil, et « Réinitialiser les réglages d'affichage » remet ces trois réglages à leur valeur de départ.\n\n"
+                        + "Accueil : le champ de recherche filtre les recettes sur le titre, le créateur, les ingrédients, les étapes, la note et la catégorie. Le bouton à côté change l'ordre de la grille (récentes, alphabétique, catégorie, créateur, temps, étapes, etc.). Les liens sous la recherche filtrent la grille : Favoris, Rapides (30 minutes ou moins), Photo, Note, Longues (plus d'une heure), Créateur, Catégorie et Récentes ; « Effacer » retire tous les filtres. Le lien « Reprendre » rouvre la dernière recette consultée et « Recette du jour » en ouvre une choisie selon la date.")
                 .setPositiveButton("Fermer", null)
                 .show();
     }
