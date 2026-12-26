@@ -335,6 +335,9 @@ final class RecipeView extends LinearLayout {
     private void shareRecipe() {
         StringBuilder text = new StringBuilder();
         text.append(recipe.title).append("\n\n");
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("Recette de @").append(recipe.creator).append("\n\n");
+        }
         String details = detailsLine();
         if (details.length() > 0) text.append(details).append("\n\n");
         if (!recipe.ingredients.isEmpty()) {
@@ -571,6 +574,9 @@ final class RecipeView extends LinearLayout {
     private void copyRecipe() {
         StringBuilder text = new StringBuilder();
         text.append(recipe.title).append("\n\n");
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("Recette de @").append(recipe.creator).append("\n\n");
+        }
         String details = detailsLine();
         if (details.length() > 0) text.append(details).append("\n\n");
         if (!recipe.ingredients.isEmpty()) {
@@ -1058,6 +1064,13 @@ final class RecipeView extends LinearLayout {
                 indicator.setText(ingredientsIndicator());
                 addIngredients(content);
                 addExtras(content);
+                TextView backTop = Ui.link(c, "Revenir en haut");
+                backTop.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        scroll.fullScroll(View.FOCUS_UP);
+                    }
+                });
+                content.addView(backTop);
             } else {
                 indicator.setText("Étape " + page + "/" + total);
                 String step = recipe.steps.get(page - 1);
@@ -1131,6 +1144,24 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(copyRest);
+                if (page < total) {
+                    final String nextStep = recipe.steps.get(page);
+                    TextView copyNext = Ui.link(c, "Copier l'étape suivante");
+                    copyNext.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            Ui.copy(c, nextStep);
+                            Toast.makeText(c, "Étape suivante copiée", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    content.addView(copyNext);
+                    TextView speakNext = Ui.link(c, "Lire l'étape suivante");
+                    speakNext.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            toggleSpeak(nextStep, "Lire l'étape suivante");
+                        }
+                    });
+                    content.addView(speakNext);
+                }
                 final String remainingShare = recipe.title + "\n\n" + remainingSteps;
                 TextView shareRest = Ui.link(c, "Partager les étapes restantes");
                 shareRest.setOnClickListener(new OnClickListener() {
@@ -1269,7 +1300,8 @@ final class RecipeView extends LinearLayout {
             if (checked.contains(i)) done++;
         }
         if (total == 0) return "Ingrédients";
-        return "Ingrédients (" + done + "/" + total + ")";
+        int percent = done * 100 / total;
+        return "Ingrédients (" + done + "/" + total + ") · " + percent + " %";
     }
 
     private boolean hasCheckableIngredient() {
