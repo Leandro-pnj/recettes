@@ -4,8 +4,11 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
@@ -15,6 +18,11 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -24,6 +32,9 @@ public class RecipeSettingsActivity extends Screen {
     private Recipe recipe;
     private EditText link;
     private Switch direct;
+    private TextView photoInfoView;
+    private TextView photoShareLink;
+    private TextView photoSaveLink;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -136,10 +147,35 @@ public class RecipeSettingsActivity extends Screen {
                 }
                 recipe.photo = "";
                 removePhotoLink.setVisibility(View.GONE);
+                if (photoInfoView != null) photoInfoView.setVisibility(View.GONE);
+                if (photoShareLink != null) photoShareLink.setVisibility(View.GONE);
+                if (photoSaveLink != null) photoSaveLink.setVisibility(View.GONE);
                 Ui.message(RecipeSettingsActivity.this, "Photo retirée", "La photo a été retirée de la recette.");
             }
         });
         content.addView(removePhotoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        boolean hasPhoto = photoFile() != null;
+        photoInfoView = Ui.text(this, photoInfoText(), 15, Ui.GREY);
+        photoInfoView.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+        content.addView(photoInfoView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        photoShareLink = Ui.link(this, "Partager la photo");
+        photoShareLink.setTextColor(Ui.GREY);
+        photoShareLink.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+        photoShareLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                sharePhoto();
+            }
+        });
+        content.addView(photoShareLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        photoSaveLink = Ui.link(this, "Enregistrer dans la galerie");
+        photoSaveLink.setTextColor(Ui.GREY);
+        photoSaveLink.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
+        photoSaveLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                savePhotoToGallery();
+            }
+        });
+        content.addView(photoSaveLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView clearDetails = Ui.link(this, "Effacer portions et temps");
         clearDetails.setTextColor(Ui.GREY);
         clearDetails.setOnClickListener(new View.OnClickListener() {
@@ -820,6 +856,78 @@ public class RecipeSettingsActivity extends Screen {
     }
 
     /** Enregistre. Renvoie false si le lien saisi n'est pas un lien TikTok. */
+    private File photoFile() {
+        if (recipe.photo == null || recipe.photo.length() == 0) return null;
+        File f = Images.file(this, recipe.photo);
+        return f.isFile() ? f : null;
+    }
+
+    private static String photoSize(long bytes) {
+        if (bytes < 1024) return bytes + " o";
+        if (bytes < 1024L * 1024L) return Math.round(bytes / 1024.0) + " Ko";
+        return String.format(Locale.FRANCE, "%.1f Mo", bytes / (1024.0 * 1024.0));
+    }
+
+    private String photoInfoText() {
+        File f = photoFile();
+        if (f == null) return "";
+        String dims = "";
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        if (o.outWidth > 0 && o.outHeight > 0) dims = o.outWidth + " × " + o.outHeight + " pixels";
+        String date = new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(f.lastModified()));
+        StringBuilder sb = new StringBuilder("Photo : ").append(photoSize(f.length()));
+        if (dims.length() > 0) sb.append("  ·  ").append(dims);
+        sb.append("  ·  ").append(date);
+        return sb.toString();
+    }
+
+    private void sharePhoto() {
+        File f = photoFile();
+        if (f == null) {
+            Ui.message(this, "Aucune photo", "Cette recette n'a pas de photo à partager.");
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("image/jpeg");
+        send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
+        try {
+            startActivity(Intent.createChooser(send, "Partager la photo"));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager cette photo.");
+        }
+    }
+
+    private void savePhotoToGallery() {
+        File src = photoFile();
+        if (src == null) {
+            Ui.message(this, "Aucune photo", "Cette recette n'a pas de photo à enregistrer.");
+            return;
+        }
+        try {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Recettes");
+            if (!dir.exists()) dir.mkdirs();
+            String name = "Recette-" + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".jpg";
+            File out = new File(dir, name);
+            InputStream in = new FileInputStream(src);
+            OutputStream os = new FileOutputStream(out);
+            try {
+                Io.copy(in, os, 20L * 1024 * 1024);
+            } finally {
+                os.close();
+                in.close();
+            }
+            MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()},
+                    new String[]{"image/jpeg"}, null);
+            Ui.message(this, "Photo enregistrée", "La photo est dans la galerie, dossier Pictures/Recettes.");
+        } catch (Exception e) {
+            Ui.message(this, "Enregistrement impossible",
+                    "La photo n'a pas pu être enregistrée : " + e.getMessage());
+        }
+    }
+
     private boolean save() {
         String typed = link.getText().toString().trim();
         String found = typed.length() == 0 ? "" : TikTok.extractLink(typed);
