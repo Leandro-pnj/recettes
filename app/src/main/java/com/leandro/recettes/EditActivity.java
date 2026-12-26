@@ -194,6 +194,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(countWordsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView longTitleLink = Ui.link(this, "Titre très long");
+        longTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                checkTitleLength();
+            }
+        });
+        content.addView(longTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         countsLabel = Ui.text(this, "", 16, Ui.GREY);
         content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         favoriteBox = new CheckBox(this);
@@ -327,6 +334,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(punctuation, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView spaceCommasLink = Ui.link(this, "Ajouter des espaces après les virgules");
+        spaceCommasLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                spaceAfterCommas();
+            }
+        });
+        content.addView(spaceCommasLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView replaceWord = Ui.link(this, "Remplacer un mot");
         replaceWord.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -446,6 +460,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(noQuantityLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView lowercaseIngredientsLink = Ui.link(this, "Ingrédients qui commencent par une minuscule");
+        lowercaseIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showIngredientsStartingLowercase();
+            }
+        });
+        content.addView(lowercaseIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -564,6 +585,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepCharsLink = Ui.link(this, "Compter les caractères des étapes");
+        stepCharsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepCharacters();
+            }
+        });
+        content.addView(stepCharsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView removeStepsDuplicates = Ui.link(this, "Supprimer les étapes en double");
         removeStepsDuplicates.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -702,6 +730,21 @@ public class EditActivity extends Screen {
                 .show();
     }
 
+    private void checkTitleLength() {
+        String t = title.getText().toString().trim();
+        if (t.length() == 0) {
+            Ui.message(this, "Titre vide", "Le titre est vide.");
+            return;
+        }
+        if (t.length() > 80) {
+            Ui.message(this, "Titre très long",
+                    "Le titre fait " + t.length() + " caractères (plus de 80) : il est très long.");
+        } else {
+            Ui.message(this, "Titre raisonnable",
+                    "Le titre fait " + t.length() + " caractères : longueur raisonnable.");
+        }
+    }
+
     private void verifyRecipe() {
         ArrayList<String> issues = new ArrayList<String>();
         String t = title.getText().toString().trim();
@@ -802,6 +845,62 @@ public class EditActivity extends Screen {
             Toast.makeText(this, "Aucune ponctuation à nettoyer", Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(this, changed + (changed > 1 ? " lignes nettoyées" : " ligne nettoyée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String spaceAfterCommasText(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            out.append(c);
+            if (c != ',' && c != ';') continue;
+            if (i + 1 >= s.length()) continue;
+            char next = s.charAt(i + 1);
+            if (Character.isWhitespace(next)) continue;
+            boolean decimal = c == ',' && i > 0 && Character.isDigit(s.charAt(i - 1))
+                    && Character.isDigit(next);
+            if (!decimal) out.append(' ');
+        }
+        return out.toString();
+    }
+
+    private static String spaceAfterCommasLines(String s) {
+        String[] lines = s.split("\n", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(spaceAfterCommasText(lines[i]));
+        }
+        return sb.toString();
+    }
+
+    private int spaceAfterCommasBox(LinearLayout box) {
+        int changed = 0;
+        for (int i = 0; i < box.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) box.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = spaceAfterCommasLines(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private void spaceAfterCommas() {
+        int changed = spaceAfterCommasBox(ingredients) + spaceAfterCommasBox(steps);
+        String before = note.getText().toString();
+        String after = spaceAfterCommasLines(before);
+        if (!after.equals(before)) {
+            note.setText(after);
+            changed++;
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Déjà espacées", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"),
                     Toast.LENGTH_SHORT).show();
         }
     }
@@ -1939,6 +2038,36 @@ public class EditActivity extends Screen {
                 .show();
     }
 
+    private void showIngredientsStartingLowercase() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            n++;
+            char first = s.charAt(0);
+            if (!Character.isLetter(first) || !Character.isLowerCase(first)) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Ingrédient " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Ingrédients en majuscule", "Tous les ingrédients commencent par une majuscule.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients qui commencent par une minuscule")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
     private void showDuplicateSteps() {
         if (steps == null) return;
         ArrayList<String> texts = new ArrayList<String>();
@@ -2503,6 +2632,36 @@ public class EditActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Étapes très longues")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void countStepCharacters() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        int total = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            total += s.length();
+            items.add("- Étape " + n + " : " + s.length() + (s.length() > 1 ? " caractères" : " caractère"));
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucune étape", "La recette n'a aucune étape.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        sb.append("\n\nTotal : ").append(total).append(total > 1 ? " caractères" : " caractère");
+        new AlertDialog.Builder(this)
+                .setTitle("Caractères des étapes")
                 .setMessage(sb.toString())
                 .setPositiveButton("OK", null)
                 .show();

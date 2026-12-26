@@ -251,6 +251,42 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(resetCreators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetNotes = Ui.link(this, "Réinitialiser les notes");
+        resetNotes.setTextColor(Ui.GREY);
+        resetNotes.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetNotes();
+            }
+        });
+        content.addView(resetNotes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetNotes() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les notes ?")
+                .setMessage("La note de toutes les recettes sera effacée.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.note != null && r.note.trim().length() > 0) {
+                                r.note = "";
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucune note", "Aucune recette n'a de note.");
+                        } else {
+                            Ui.message(AddActivity.this, "Notes réinitialisées",
+                                    changed + (changed > 1 ? " recettes n'ont plus de note."
+                                            : " recette n'a plus de note."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmResetCreators() {
