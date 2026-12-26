@@ -67,6 +67,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private boolean favoritesOnly;
     private boolean quickOnly;
     private TextView quickLabel;
+    private boolean photoOnly;
+    private TextView photoLabel;
     private TextView undoLabel;
     private Recipe lastDeleted;
     private Adapter adapter;
@@ -236,6 +238,18 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
         });
         extraRow.addView(quickLabel);
+        photoLabel = Ui.link(this, photoText());
+        photoLabel.setTextSize(15);
+        photoLabel.setTextColor(Ui.GREY);
+        photoLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        photoLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                photoOnly = !photoOnly;
+                photoLabel.setText(photoText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(photoLabel);
         undoLabel = Ui.link(this, "Annuler la suppression");
         undoLabel.setTextSize(14);
         undoLabel.setTextColor(Ui.INK);
@@ -343,6 +357,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
         quickOnly = false;
         if (quickLabel != null) quickLabel.setText(quickText());
+        photoOnly = false;
+        if (photoLabel != null) photoLabel.setText(photoText());
         categoryFilter = "";
         saveCategoryFilter();
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
@@ -398,6 +414,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private String quickText() {
         return quickOnly ? "Rapides : oui" : "Rapides : non";
+    }
+
+    private String photoText() {
+        return photoOnly ? "Photo : oui" : "Photo : non";
     }
 
     private static int totalTime(Recipe r) {
@@ -459,6 +479,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             Recipe r = recipes.get(i);
             if (favoritesOnly && !r.favorite) continue;
             if (quickOnly && (totalTime(r) == 0 || totalTime(r) > 30)) continue;
+            if (photoOnly && (r.photo == null || r.photo.length() == 0)) continue;
             if (categoryFilter.length() > 0) {
                 if (NO_CATEGORY.equals(categoryFilter)) {
                     if (r.category != null && r.category.length() > 0) continue;
@@ -474,9 +495,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (countLabel != null) countLabel.setText(count + (count > 1 ? " recettes" : " recette"));
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
         if (quickLabel != null) quickLabel.setText(quickText());
+        if (photoLabel != null) photoLabel.setText(photoText());
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
-                || favoritesOnly || quickOnly || categoryFilter.length() > 0;
+                || favoritesOnly || quickOnly || photoOnly || categoryFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
             empty.setText("Touchez + pour ajouter une recette");

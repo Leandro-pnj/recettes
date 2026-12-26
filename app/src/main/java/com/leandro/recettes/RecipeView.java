@@ -58,6 +58,7 @@ final class RecipeView extends LinearLayout {
     private TextView timerPause;
     private TextView timerMore;
     private TextView timerStop;
+    private TextView timerAgain;
     private TextView clearChecked;
     private TextView checkAll;
     private TextView remainingLabel;
@@ -149,6 +150,16 @@ final class RecipeView extends LinearLayout {
                 chooseTimer();
             }
         });
+        timerAgain = Ui.link(c, "");
+        timerAgain.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerAgain.setTextColor(Ui.GREY);
+        timerAgain.setVisibility(GONE);
+        timerAgain.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                int minutes = lastTimerMinutes();
+                if (minutes > 0) startTimer(minutes);
+            }
+        });
         timerPause = Ui.link(c, "Pause");
         timerPause.setGravity(Gravity.CENTER_HORIZONTAL);
         timerPause.setTextColor(Ui.GREY);
@@ -209,6 +220,7 @@ final class RecipeView extends LinearLayout {
         LinearLayout steps = Ui.column(c);
         steps.addView(indicator, Ui.lp(c, Ui.MATCH, Ui.WRAP, 10));
         steps.addView(timerLabel, Ui.lp(c, Ui.MATCH, Ui.WRAP, 4));
+        steps.addView(timerAgain, Ui.lp(c, Ui.MATCH, Ui.WRAP, 2));
         LinearLayout timerTools = Ui.row(c);
         timerTools.addView(timerPause, Ui.weight(c, 0));
         timerTools.addView(timerMore, Ui.weight(c, 0));
@@ -625,6 +637,27 @@ final class RecipeView extends LinearLayout {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
     }
 
+    private int lastTimerMinutes() {
+        return getContext().getSharedPreferences("minuteur", Context.MODE_PRIVATE).getInt("derniere", 0);
+    }
+
+    private void speakSequence(final String text) {
+        if (tts == null) {
+            pendingSpeech = text;
+            pendingRate = 1.0f;
+            ensureTts();
+            return;
+        }
+        if (!ttsReady) {
+            pendingSpeech = text;
+            pendingRate = 1.0f;
+            return;
+        }
+        if (tts.isSpeaking()) tts.stop();
+        tts.setSpeechRate(1.0f);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+    }
+
     private void ensureTts() {
         tts = new TextToSpeech(getContext(), new TextToSpeech.OnInitListener() {
             public void onInit(int status) {
@@ -700,6 +733,7 @@ final class RecipeView extends LinearLayout {
     }
 
     private void startTimer(int minutes) {
+        getContext().getSharedPreferences("minuteur", Context.MODE_PRIVATE).edit().putInt("derniere", minutes).apply();
         cancelTimer();
         timerPage = page;
         timerRemaining = minutes * 60L * 1000L;
@@ -878,8 +912,15 @@ final class RecipeView extends LinearLayout {
             if (timerStop != null) {
                 timerStop.setVisibility(active ? VISIBLE : GONE);
             }
+            if (timerAgain != null) {
+                int last = lastTimerMinutes();
+                boolean showAgain = !active && last > 0;
+                timerAgain.setVisibility(showAgain ? VISIBLE : GONE);
+                if (showAgain) timerAgain.setText("Relancer " + last + " min");
+            }
         } else {
             timerLabel.setVisibility(GONE);
+            if (timerAgain != null) timerAgain.setVisibility(GONE);
             if (timerPause != null) timerPause.setVisibility(GONE);
             if (timerMore != null) timerMore.setVisibility(GONE);
             if (timerStop != null) timerStop.setVisibility(GONE);
@@ -978,6 +1019,34 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(copyStep);
+                if (page < total) {
+                    StringBuilder rest = new StringBuilder();
+                    for (int i = page - 1; i < recipe.steps.size(); i++) {
+                        if (rest.length() > 0) rest.append(". ");
+                        rest.append("Étape ").append(i + 1).append(". ").append(recipe.steps.get(i));
+                    }
+                    final String sequence = rest.toString();
+                    TextView readRest = Ui.link(c, "Lire la suite");
+                    readRest.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            speakSequence(sequence);
+                        }
+                    });
+                    content.addView(readRest);
+                }
+                StringBuilder restText = new StringBuilder();
+                for (int i = page - 1; i < recipe.steps.size(); i++) {
+                    restText.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+                }
+                final String remainingSteps = restText.toString().trim();
+                TextView copyRest = Ui.link(c, "Copier les étapes restantes");
+                copyRest.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        Ui.copy(c, remainingSteps);
+                        Toast.makeText(c, "Étapes restantes copiées", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                content.addView(copyRest);
                 TextView toIngredients = Ui.link(c, "Voir les ingrédients");
                 toIngredients.setOnClickListener(new OnClickListener() {
                     public void onClick(View v) {
