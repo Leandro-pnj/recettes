@@ -200,6 +200,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(creators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyCreatorLink = Ui.link(this, "Copier le créateur");
+        copyCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = creator.getText().toString().trim();
+                if (name.startsWith("@")) name = name.substring(1).trim();
+                if (name.length() == 0) {
+                    Toast.makeText(EditActivity.this, "Créateur vide", Toast.LENGTH_SHORT).show();
+                } else {
+                    Ui.copy(EditActivity.this, "@" + name);
+                    Toast.makeText(EditActivity.this, "Créateur copié", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        content.addView(copyCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView pasteCreatorLink = Ui.link(this, "Coller le créateur");
         pasteCreatorLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -376,6 +390,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stripBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView addBulletsLink = Ui.link(this, "Mettre des tirets devant les ingrédients");
+        addBulletsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                addIngredientBullets();
+            }
+        });
+        content.addView(addBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView splitIngredientsLink = Ui.link(this, "Séparer les ingrédients par virgule");
+        splitIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                splitIngredientsByComma();
+            }
+        });
+        content.addView(splitIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView noQuantityLink = Ui.link(this, "Ingrédients sans quantité");
         noQuantityLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -445,6 +473,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(unnumberStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsWithoutNumberLink = Ui.link(this, "Étapes sans numéro");
+        stepsWithoutNumberLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStepsWithoutNumber();
+            }
+        });
+        content.addView(stepsWithoutNumberLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView finalDotLink = Ui.link(this, "Ajouter un point à la fin des étapes");
+        finalDotLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                addFinalDotsToSteps();
+            }
+        });
+        content.addView(finalDotLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView longStepsLink = Ui.link(this, "Étapes très longues");
         longStepsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1685,6 +1727,100 @@ public class EditActivity extends Screen {
         }
         if (t.equals("-") || t.equals("–") || t.equals("•") || t.equals("*")) return "";
         return s;
+    }
+
+    private void addIngredientBullets() {
+        if (ingredients == null) return;
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            if (!stripBullet(s).equals(s)) continue;
+            e.setText("- " + s);
+            changed++;
+        }
+        Toast.makeText(this, changed == 0 ? "Déjà tous en tirets"
+                : changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private void splitIngredientsByComma() {
+        if (ingredients == null) return;
+        ArrayList<String> out = new ArrayList<String>();
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":") || (s.indexOf(',') < 0 && s.indexOf(';') < 0)) {
+                out.add(s);
+                continue;
+            }
+            String[] parts = s.split("[,;]");
+            ArrayList<String> kept = new ArrayList<String>();
+            for (int j = 0; j < parts.length; j++) {
+                String p = parts[j].trim();
+                if (p.length() > 0) kept.add(p);
+            }
+            if (kept.size() <= 1) {
+                out.add(s);
+            } else {
+                out.addAll(kept);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Rien à séparer", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ingredients.removeAllViews();
+        for (int i = 0; i < out.size(); i++) addRow(ingredients, out.get(i), false);
+        Toast.makeText(this, changed + (changed > 1 ? " lignes séparées" : " ligne séparée"),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void showStepsWithoutNumber() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (!stripStepNumber(s).equals(s)) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Étape " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Étapes numérotées", "Toutes les étapes commencent par un numéro.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes sans numéro")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void addFinalDotsToSteps() {
+        if (steps == null) return;
+        int changed = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0) continue;
+            char last = s.charAt(s.length() - 1);
+            if (last == '.' || last == '!' || last == '?') continue;
+            e.setText(s + ".");
+            changed++;
+        }
+        Toast.makeText(this, changed == 0 ? "Étapes déjà ponctuées"
+                : changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"), Toast.LENGTH_SHORT).show();
     }
 
     private void cleanTitleAndCreator() {
