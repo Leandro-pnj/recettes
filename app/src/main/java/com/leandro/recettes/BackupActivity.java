@@ -79,6 +79,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportNoPhotos, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNotes = Ui.button(this, "Exporter les recettes avec note", false);
+        exportNotes.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportNotes();
+            }
+        });
+        content.addView(exportNotes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -191,9 +198,20 @@ public class BackupActivity extends Screen {
         }
         int favoriteCount = 0;
         int noteCount = 0;
+        ArrayList<String> creators = new ArrayList<String>();
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
+            String creator = r.creator == null ? "" : r.creator.trim();
+            if (creator.length() == 0) continue;
+            boolean known = false;
+            for (int i = 0; i < creators.size(); i++) {
+                if (creators.get(i).equalsIgnoreCase(creator)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) creators.add(creator);
         }
         String appLine = "Dans l'application : " + all.size() + (all.size() > 1 ? " recettes" : " recette")
                 + "  ·  " + photoCount + (photoCount > 1 ? " photos" : " photo");
@@ -202,6 +220,9 @@ public class BackupActivity extends Screen {
         }
         if (noteCount > 0) {
             appLine += "  ·  " + noteCount + " avec note";
+        }
+        if (creators.size() > 0) {
+            appLine += "  ·  " + creators.size() + (creators.size() > 1 ? " créateurs" : " créateur");
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -226,6 +247,10 @@ public class BackupActivity extends Screen {
         text.append("\nDernière : ").append(format.format(new Date(newest)))
                 .append("  ·  ").append(files.get(0).getName())
                 .append(" (").append(size(files.get(0).length())).append(")");
+        if (files.size() > 1) {
+            text.append("\nPlus ancienne : ").append(new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE)
+                    .format(new Date(files.get(files.size() - 1).lastModified())));
+        }
         long days = (System.currentTimeMillis() - newest) / (24L * 60L * 60L * 1000L);
         if (days > 7) {
             text.append("\nDernière sauvegarde il y a ").append(days).append(" jours : pensez à exporter à nouveau.");
@@ -319,6 +344,25 @@ public class BackupActivity extends Screen {
             File out = writeBackup("Recettes-sans-photo-", all, false);
             status.setText(all.size() + " recette(s) exportée(s) sans photo dans :\nTéléchargements / "
                     + out.getName() + " (" + size(out.length()) + ")");
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
+    }
+
+    private void exportNotes() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> noted = new ArrayList<Recipe>();
+        for (Recipe r : all) {
+            if (r.note != null && r.note.trim().length() > 0) noted.add(r);
+        }
+        if (noted.isEmpty()) {
+            Ui.message(this, "Aucune note", "Aucune recette n'a de note enregistrée.");
+            return;
+        }
+        try {
+            File out = writeBackup("Recettes-notes-", noted);
+            status.setText(noted.size() + " recette(s) avec note exportée(s) dans :\nTéléchargements / " + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -569,6 +613,7 @@ public class BackupActivity extends Screen {
         int total = 0;
         int totalPhotos = 0;
         int totalFavorites = 0;
+        int totalNotes = 0;
         for (int i = 0; i < files.size(); i++) {
             try {
                 BackupInfo info = readBackup(files.get(i));
@@ -576,6 +621,7 @@ public class BackupActivity extends Screen {
                 total += info.recipes;
                 totalPhotos += info.photos;
                 totalFavorites += info.favorites;
+                totalNotes += info.notes;
             } catch (Exception e) {
                 bad++;
             }
@@ -587,21 +633,27 @@ public class BackupActivity extends Screen {
         if (totalFavorites > 0) {
             message += "\n" + totalFavorites + " favorite(s) trouvée(s) au total.";
         }
+        if (totalNotes > 0) {
+            message += "\n" + totalNotes + " avec note au total.";
+        }
         Ui.message(this, "Vérification terminée", message);
     }
 
     private void chooseExportCategory() {
         List<Recipe> all = Store.all(this);
         ArrayList<String> categories = new ArrayList<String>();
+        boolean hasNone = false;
         for (int i = 0; i < all.size(); i++) {
             String cat = all.get(i).category;
-            if (cat != null && cat.length() > 0 && !categories.contains(cat)) categories.add(cat);
+            if (cat == null || cat.length() == 0) hasNone = true;
+            else if (!categories.contains(cat)) categories.add(cat);
         }
-        if (categories.isEmpty()) {
+        if (categories.isEmpty() && !hasNone) {
             Ui.message(this, "Aucune catégorie", "Aucune recette n'a de catégorie enregistrée.");
             return;
         }
         Collections.sort(categories, String.CASE_INSENSITIVE_ORDER);
+        if (hasNone) categories.add("Sans catégorie");
         final String[] items = categories.toArray(new String[categories.size()]);
         new AlertDialog.Builder(this)
                 .setTitle("Exporter quelle catégorie ?")
@@ -617,17 +669,30 @@ public class BackupActivity extends Screen {
     private void exportCategory(String category) {
         List<Recipe> all = Store.all(this);
         List<Recipe> chosen = new ArrayList<Recipe>();
+        boolean noCategory = "Sans catégorie".equals(category);
         for (int i = 0; i < all.size(); i++) {
-            if (category.equals(all.get(i).category)) chosen.add(all.get(i));
+            String cat = all.get(i).category;
+            if (noCategory) {
+                if (cat == null || cat.length() == 0) chosen.add(all.get(i));
+            } else if (category.equals(cat)) {
+                chosen.add(all.get(i));
+            }
         }
         if (chosen.isEmpty()) {
-            Ui.message(this, "Aucune recette", "Aucune recette n'est dans cette catégorie.");
+            Ui.message(this, "Aucune recette", noCategory
+                    ? "Aucune recette n'est sans catégorie." : "Aucune recette n'est dans cette catégorie.");
             return;
         }
         try {
-            File out = writeBackup("Recettes-" + safeName(category) + "-", chosen);
-            status.setText(chosen.size() + " recette(s) de la catégorie « " + category
-                    + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+            if (noCategory) {
+                File out = writeBackup("Recettes-sans-categorie-", chosen);
+                status.setText(chosen.size() + " recette(s) sans catégorie exportée(s) dans :\nTéléchargements / "
+                        + out.getName());
+            } else {
+                File out = writeBackup("Recettes-" + safeName(category) + "-", chosen);
+                status.setText(chosen.size() + " recette(s) de la catégorie « " + category
+                        + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+            }
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
