@@ -488,6 +488,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(lowercaseIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView uppercaseIngredientsLink = Ui.link(this, "Ingrédients écrits en majuscules");
+        uppercaseIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showUppercaseIngredients();
+            }
+        });
+        content.addView(uppercaseIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView uniqueIngredientsLink = Ui.link(this, "Compter les ingrédients uniques");
+        uniqueIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countUniqueIngredients();
+            }
+        });
+        content.addView(uniqueIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView sectionsLink = Ui.link(this, "Sections d'ingrédients");
+        sectionsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showIngredientSections();
+            }
+        });
+        content.addView(sectionsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -613,6 +634,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(shortStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView durationStepsLink = Ui.link(this, "Étapes avec une durée");
+        durationStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStepsWithDuration();
+            }
+        });
+        content.addView(durationStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView uniqueStepsLink = Ui.link(this, "Compter les étapes uniques");
+        uniqueStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countUniqueSteps();
+            }
+        });
+        content.addView(uniqueStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView stepCharsLink = Ui.link(this, "Compter les caractères des étapes");
         stepCharsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2319,6 +2354,202 @@ public class EditActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Étapes très courtes")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showUppercaseIngredients() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (s.endsWith(":")) continue;
+            int letters = 0;
+            boolean lower = false;
+            for (int j = 0; j < s.length(); j++) {
+                char ch = s.charAt(j);
+                if (Character.isLetter(ch)) {
+                    letters++;
+                    if (Character.isLowerCase(ch)) lower = true;
+                }
+            }
+            if (letters < 2 || lower) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Ingrédient " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucun ingrédient en majuscules",
+                    "Aucun ingrédient n'est écrit entièrement en majuscules.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients écrits en majuscules")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void countUniqueIngredients() {
+        if (ingredients == null) return;
+        ArrayList<String> keys = new ArrayList<String>();
+        int total = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            total++;
+            String key = s.replaceAll("\\s+", " ").toLowerCase(Locale.FRENCH);
+            if (!keys.contains(key)) keys.add(key);
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "La recette n'a aucun ingrédient.");
+            return;
+        }
+        int unique = keys.size();
+        int dups = total - unique;
+        String message = total + (total > 1 ? " ingrédients au total, " : " ingrédient au total, ")
+                + unique + (unique > 1 ? " uniques" : " unique");
+        if (dups == 0) message += " et aucun doublon.";
+        else message += " et " + dups + (dups > 1 ? " doublons." : " doublon.");
+        Ui.message(this, "Ingrédients uniques", message);
+    }
+
+    private void countUniqueSteps() {
+        if (steps == null) return;
+        ArrayList<String> keys = new ArrayList<String>();
+        int total = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            String key = s.replaceAll("\\s+", " ").toLowerCase(Locale.FRENCH);
+            if (!keys.contains(key)) keys.add(key);
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "La recette n'a aucune étape.");
+            return;
+        }
+        int unique = keys.size();
+        int dups = total - unique;
+        String message = total + (total > 1 ? " étapes au total, " : " étape au total, ")
+                + unique + (unique > 1 ? " uniques" : " unique");
+        if (dups == 0) message += " et aucun doublon.";
+        else message += " et " + dups + (dups > 1 ? " doublons." : " doublon.");
+        Ui.message(this, "Étapes uniques", message);
+    }
+
+    private void showIngredientSections() {
+        if (ingredients == null) return;
+        ArrayList<String> titles = new ArrayList<String>();
+        ArrayList<Integer> counts = new ArrayList<Integer>();
+        String currentTitle = null;
+        int count = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            if (s.endsWith(":")) {
+                if (currentTitle != null) {
+                    titles.add(currentTitle);
+                    counts.add(count);
+                }
+                String title = s.substring(0, s.length() - 1).trim();
+                if (title.length() == 0) title = "(sans titre)";
+                if (title.length() > 60) title = title.substring(0, 60) + "…";
+                currentTitle = title;
+                count = 0;
+            } else if (currentTitle != null) {
+                count++;
+            }
+        }
+        if (currentTitle != null) {
+            titles.add(currentTitle);
+            counts.add(count);
+        }
+        if (titles.isEmpty()) {
+            Ui.message(this, "Aucune section",
+                    "La recette n'a aucun titre de section terminé par deux-points.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < titles.size(); i++) {
+            if (i > 0) sb.append("\n");
+            int c = counts.get(i);
+            sb.append("- ").append(titles.get(i)).append(" : ").append(c)
+                    .append(c > 1 ? " ingrédients" : " ingrédient");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Sections d'ingrédients")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private static boolean hasMinutesDuration(String s) {
+        if (s == null) return false;
+        String lower = s.toLowerCase(Locale.FRENCH);
+        int i = 0;
+        while (i < lower.length()) {
+            char ch = lower.charAt(i);
+            if (!Character.isDigit(ch)) {
+                i++;
+                continue;
+            }
+            while (i < lower.length() && Character.isDigit(lower.charAt(i))) i++;
+            int k = i;
+            while (k < lower.length() && Character.isWhitespace(lower.charAt(k))) k++;
+            if (lower.startsWith("min", k)) {
+                int end = k + 3;
+                if (end >= lower.length() || !Character.isLetter(lower.charAt(end))) return true;
+                if (lower.charAt(end) == 's'
+                        && (end + 1 >= lower.length() || !Character.isLetter(lower.charAt(end + 1)))) return true;
+                if (lower.startsWith("ute", end)) {
+                    int e2 = end + 3;
+                    if (e2 >= lower.length() || !Character.isLetter(lower.charAt(e2))) return true;
+                    if (lower.charAt(e2) == 's'
+                            && (e2 + 1 >= lower.length() || !Character.isLetter(lower.charAt(e2 + 1)))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void showStepsWithDuration() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (!hasMinutesDuration(s)) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Étape " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucune durée",
+                    "Aucune étape ne contient de durée en minutes.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes avec une durée")
                 .setMessage(sb.toString())
                 .setPositiveButton("OK", null)
                 .show();
