@@ -434,6 +434,16 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            TextView copyCreator = Ui.link(getContext(), "Copier le créateur");
+            copyCreator.setOnClickListener(new OnClickListener() {
+                public void onClick(View v) {
+                    Ui.copy(getContext(), "@" + recipe.creator);
+                    Toast.makeText(getContext(), "Créateur copié", Toast.LENGTH_SHORT).show();
+                }
+            });
+            content.addView(copyCreator, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        }
         if (recipe.link.length() > 0) {
             TextView copyLink = Ui.link(getContext(), "Copier le lien de la vidéo");
             copyLink.setOnClickListener(new OnClickListener() {
@@ -1091,6 +1101,14 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(readAll);
+                final String allShare = recipe.title + "\n\n" + stepsText();
+                TextView shareAll = Ui.link(c, "Partager les étapes");
+                shareAll.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        shareText(allShare, "Partager les étapes");
+                    }
+                });
+                content.addView(shareAll);
             }
             TextView top = Ui.link(c, "Revenir en haut");
             top.setOnClickListener(new OnClickListener() {
@@ -1233,6 +1251,37 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(firstStep);
+                    StringBuilder beforeCopy = new StringBuilder();
+                    StringBuilder beforeSpeak = new StringBuilder();
+                    for (int i = 0; i < page - 1; i++) {
+                        beforeCopy.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
+                        if (beforeSpeak.length() > 0) beforeSpeak.append(". ");
+                        beforeSpeak.append("Étape ").append(i + 1).append(". ").append(recipe.steps.get(i));
+                    }
+                    final String previousSteps = beforeCopy.toString().trim();
+                    final String previousSequence = beforeSpeak.toString();
+                    TextView copyPrevious = Ui.link(c, "Copier les étapes précédentes");
+                    copyPrevious.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            Ui.copy(c, previousSteps);
+                            Toast.makeText(c, "Étapes précédentes copiées", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    content.addView(copyPrevious);
+                    TextView sharePrevious = Ui.link(c, "Partager les étapes précédentes");
+                    sharePrevious.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            shareText(recipe.title + "\n\n" + previousSteps, "Partager les étapes précédentes");
+                        }
+                    });
+                    content.addView(sharePrevious);
+                    TextView speakPrevious = Ui.link(c, "Lire les étapes précédentes");
+                    speakPrevious.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            speakSequence(previousSequence);
+                        }
+                    });
+                    content.addView(speakPrevious);
                 }
                 if (total > 1) {
                     TextView choose = Ui.link(c, "Choisir une étape");
