@@ -428,6 +428,13 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copyTitle, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView speakTitle = Ui.link(getContext(), "Lire le titre à voix haute");
+        speakTitle.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                toggleSpeak(recipe.title, "Lire le titre à voix haute");
+            }
+        });
+        content.addView(speakTitle, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         TextView copy = Ui.link(getContext(), "Copier la recette");
         copy.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
@@ -680,6 +687,20 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(shareNote, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView speakNote = Ui.link(getContext(), "Lire la note à voix haute");
+        speakNote.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                toggleSpeak(recipe.note, "Lire la note à voix haute");
+            }
+        });
+        content.addView(speakNote, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView slowNote = Ui.link(getContext(), "Lire la note lentement");
+        slowNote.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                speakSlow(recipe.note);
+            }
+        });
+        content.addView(slowNote, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
     }
 
     private String stepsText() {
@@ -693,6 +714,11 @@ final class RecipeView extends LinearLayout {
     private void copySteps() {
         Ui.copy(getContext(), stepsText());
         Toast.makeText(getContext(), "Étapes copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private String withVideo(String text) {
+        if (recipe.link == null || recipe.link.length() == 0) return text;
+        return text + "\nVidéo : " + recipe.link;
     }
 
     private void shareText(String text, String chooser) {
@@ -1182,7 +1208,7 @@ final class RecipeView extends LinearLayout {
                     preview.setGravity(Gravity.CENTER);
                     content.addView(preview, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
                 }
-                final String shared = recipe.title + "\nÉtape " + page + "/" + total + "\n" + step;
+                final String shared = withVideo(recipe.title + "\nÉtape " + page + "/" + total + "\n" + step);
                 TextView share = Ui.link(c, "Partager cette étape");
                 share.setOnClickListener(new OnClickListener() {
                     public void onClick(View v) {
@@ -1212,6 +1238,14 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(copyStep);
+                TextView copyNumbered = Ui.link(c, "Copier l'étape numérotée");
+                copyNumbered.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        Ui.copy(c, "Étape " + page + "/" + total + " : " + step);
+                        Toast.makeText(c, "Étape numérotée copiée", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                content.addView(copyNumbered);
                 if (page < total) {
                     StringBuilder rest = new StringBuilder();
                     for (int i = page - 1; i < recipe.steps.size(); i++) {
@@ -1257,7 +1291,7 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(speakNext);
-                    final String nextShared = recipe.title + "\nÉtape " + (page + 1) + "/" + total + "\n" + nextStep;
+                    final String nextShared = withVideo(recipe.title + "\nÉtape " + (page + 1) + "/" + total + "\n" + nextStep);
                     TextView shareNext = Ui.link(c, "Partager l'étape suivante");
                     shareNext.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {
@@ -1290,7 +1324,7 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(speakPrev);
-                    final String prevShared = recipe.title + "\nÉtape " + (page - 1) + "/" + total + "\n" + previousStep;
+                    final String prevShared = withVideo(recipe.title + "\nÉtape " + (page - 1) + "/" + total + "\n" + previousStep);
                     TextView sharePrevStep = Ui.link(c, "Partager l'étape précédente");
                     sharePrevStep.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {
