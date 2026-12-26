@@ -523,6 +523,13 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(speakTitle, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView slowTitle = Ui.link(getContext(), "Lire le titre lentement");
+        slowTitle.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                speakSlow(recipe.title);
+            }
+        });
+        content.addView(slowTitle, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         TextView copy = Ui.link(getContext(), "Copier la recette");
         copy.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
@@ -530,6 +537,13 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView copySummaryLink = Ui.link(getContext(), "Copier le résumé");
+        copySummaryLink.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                copySummary();
+            }
+        });
+        content.addView(copySummaryLink, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         TextView shareSummaryLink = Ui.link(getContext(), "Partager le résumé");
         shareSummaryLink.setOnClickListener(new OnClickListener() {
             public void onClick(View v) {
@@ -902,6 +916,19 @@ final class RecipeView extends LinearLayout {
         }
         return ingredients + (ingredients > 1 ? " ingrédients" : " ingrédient")
                 + "  ·  " + recipe.steps.size() + (recipe.steps.size() > 1 ? " étapes" : " étape");
+    }
+
+    private void copySummary() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title);
+        if (recipe.creator != null && recipe.creator.length() > 0) {
+            text.append("\nRecette de @").append(recipe.creator);
+        }
+        String details = detailsLine();
+        if (details.length() > 0) text.append("\n").append(details);
+        text.append("\n").append(summaryCounts());
+        Ui.copy(getContext(), text.toString());
+        Toast.makeText(getContext(), "Résumé copié", Toast.LENGTH_SHORT).show();
     }
 
     private void shareSummary() {
@@ -1619,6 +1646,17 @@ final class RecipeView extends LinearLayout {
                     });
                     content.addView(resetDoneSteps);
                 }
+                if (doneSteps.size() < recipe.steps.size()) {
+                    TextView markAllDone = Ui.link(c, "Marquer toutes les étapes comme faites");
+                    markAllDone.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            for (int i = 0; i < recipe.steps.size(); i++) doneSteps.add(i);
+                            saveDone();
+                            render();
+                        }
+                    });
+                    content.addView(markAllDone);
+                }
             }
             TextView top = Ui.link(c, "Revenir en haut");
             top.setOnClickListener(new OnClickListener() {
@@ -1750,6 +1788,15 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(copyNumbered);
+                TextView stepWords = Ui.link(c, "Compter les mots de l'étape");
+                stepWords.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        String trimmed = step.trim();
+                        int words = trimmed.length() == 0 ? 0 : trimmed.split("\\s+").length;
+                        Toast.makeText(c, words + (words > 1 ? " mots" : " mot"), Toast.LENGTH_SHORT).show();
+                    }
+                });
+                content.addView(stepWords);
                 if (page < total) {
                     StringBuilder rest = new StringBuilder();
                     for (int i = page - 1; i < recipe.steps.size(); i++) {
@@ -1764,6 +1811,13 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(readRest);
+                    TextView readRestSlow = Ui.link(c, "Lire les étapes restantes lentement");
+                    readRestSlow.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            speakSlow(sequence);
+                        }
+                    });
+                    content.addView(readRestSlow);
                 }
                 StringBuilder restText = new StringBuilder();
                 for (int i = page - 1; i < recipe.steps.size(); i++) {
