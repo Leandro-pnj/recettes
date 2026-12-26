@@ -1290,6 +1290,14 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(speakPrev);
+                    final String prevShared = recipe.title + "\nÉtape " + (page - 1) + "/" + total + "\n" + previousStep;
+                    TextView sharePrevStep = Ui.link(c, "Partager l'étape précédente");
+                    sharePrevStep.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            shareText(prevShared, "Partager l'étape précédente");
+                        }
+                    });
+                    content.addView(sharePrevStep);
                     TextView firstStep = Ui.link(c, "Revenir à l'étape 1");
                     firstStep.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {

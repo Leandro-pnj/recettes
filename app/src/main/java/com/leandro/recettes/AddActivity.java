@@ -84,9 +84,11 @@ public class AddActivity extends Screen {
         int total = all.size();
         int favorites = 0;
         int notes = 0;
+        int photos = 0;
         for (int i = 0; i < all.size(); i++) {
             if (all.get(i).favorite) favorites++;
             if (all.get(i).note != null && all.get(i).note.trim().length() > 0) notes++;
+            if (all.get(i).photo != null && all.get(i).photo.length() > 0) photos++;
         }
         String countLine = total + (total > 1 ? " recettes enregistrées" : " recette enregistrée");
         if (favorites > 0) {
@@ -94,6 +96,9 @@ public class AddActivity extends Screen {
         }
         if (notes > 0) {
             countLine += "  ·  " + notes + " avec note";
+        }
+        if (photos > 0) {
+            countLine += "  ·  " + photos + " avec photo";
         }
         content.addView(Ui.text(this, countLine, 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));

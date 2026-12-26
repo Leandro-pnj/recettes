@@ -86,6 +86,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportNotes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportCreator = Ui.button(this, "Exporter un créateur", false);
+        exportCreator.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseExportCreator();
+            }
+        });
+        content.addView(exportCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -966,11 +973,72 @@ public class BackupActivity extends Screen {
             else if (title.length() > 0 && currentTitles.contains(title)) existing++;
         }
         int fresh = info.recipes - existing;
-        Ui.message(this, "Comparaison de la sauvegarde",
-                "Sauvegarde : " + file.getName() + "\n\n"
-                        + info.recipes + " recette(s) dans la sauvegarde.\n"
-                        + existing + " déjà dans l'application.\n"
-                        + fresh + " nouvelle(s).");
+        SimpleDateFormat when = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+        StringBuilder message = new StringBuilder();
+        message.append("Sauvegarde : ").append(file.getName())
+                .append("\n").append(when.format(new Date(file.lastModified())))
+                .append("  ·  ").append(size(file.length()))
+                .append("\n\n")
+                .append(info.recipes).append(" recette(s) dans la sauvegarde.\n")
+                .append(existing).append(" déjà dans l'application.\n")
+                .append(fresh).append(" nouvelle(s).");
+        if (info.favorites > 0) {
+            message.append("\nDont ").append(info.favorites).append(info.favorites > 1 ? " favorites." : " favorite.");
+        }
+        Ui.message(this, "Comparaison de la sauvegarde", message.toString());
+    }
+
+    private void chooseExportCreator() {
+        List<Recipe> all = Store.all(this);
+        ArrayList<String> creators = new ArrayList<String>();
+        for (int i = 0; i < all.size(); i++) {
+            String creator = all.get(i).creator == null ? "" : all.get(i).creator.trim();
+            if (creator.length() == 0) continue;
+            boolean known = false;
+            for (int j = 0; j < creators.size(); j++) {
+                if (creators.get(j).equalsIgnoreCase(creator)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) creators.add(creator);
+        }
+        if (creators.isEmpty()) {
+            Ui.message(this, "Aucun créateur", "Aucune recette n'a de créateur enregistré.");
+            return;
+        }
+        Collections.sort(creators, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = creators.toArray(new String[creators.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Exporter quel créateur ?")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        exportCreator(items[which]);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void exportCreator(String creator) {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            String name = all.get(i).creator == null ? "" : all.get(i).creator.trim();
+            if (name.equalsIgnoreCase(creator)) chosen.add(all.get(i));
+        }
+        if (chosen.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Aucune recette n'est de ce créateur.");
+            return;
+        }
+        try {
+            File out = writeBackup("Recettes-" + safeName(creator) + "-", chosen);
+            status.setText(chosen.size() + " recette(s) du créateur « " + creator
+                    + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
     }
 
     private void pickOtherFile() {
