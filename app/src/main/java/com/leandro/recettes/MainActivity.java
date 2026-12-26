@@ -885,6 +885,100 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         Toast.makeText(this, "Ingrédients cochés copiés", Toast.LENGTH_SHORT).show();
     }
 
+    private void countIngredientsFromGrid(Recipe r) {
+        int total = 0;
+        int sections = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            if (r.ingredients.get(i).endsWith(":")) sections++;
+            else total++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Ingrédients", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        String message = total + (total > 1 ? " ingrédients" : " ingrédient");
+        if (sections > 0) message += " dans " + sections + (sections > 1 ? " sections." : " section.");
+        else message += ".";
+        Ui.message(this, "Ingrédients", message);
+    }
+
+    private void countStepsFromGrid(Recipe r) {
+        int total = r.steps.size();
+        if (total == 0) {
+            Ui.message(this, "Étapes", "Cette recette n'a aucune étape.");
+            return;
+        }
+        int done = countDoneSteps(r);
+        String message = total + (total > 1 ? " étapes" : " étape");
+        if (done > 0) message += " dont " + done + (done > 1 ? " faites." : " faite.");
+        else message += ".";
+        Ui.message(this, "Étapes", message);
+    }
+
+    private void countCheckedIngredientsFromGrid(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        int total = 0;
+        int checkedCount = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            total++;
+            if (checkedList.contains(s)) checkedCount++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Ingrédients cochés", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        if (checkedCount == 0) {
+            Ui.message(this, "Ingrédients cochés", "Aucun ingrédient coché sur " + total + ".");
+            return;
+        }
+        int remaining = total - checkedCount;
+        String message = checkedCount + (checkedCount > 1 ? " ingrédients cochés" : " ingrédient coché")
+                + " sur " + total;
+        if (remaining > 0) message += ", " + remaining + (remaining > 1 ? " restants." : " restant.");
+        else message += ", tous les ingrédients sont cochés.";
+        Ui.message(this, "Ingrédients cochés", message);
+    }
+
+    private void shareCheckedIngredients(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (!checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Toast.makeText(this, "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les ingrédients cochés");
+    }
+
+    private void viewCheckedIngredients(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (!checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Ingrédients cochés", "Aucun ingrédient coché.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients cochés")
+                .setMessage(value)
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
     private boolean hasDoneSteps(Recipe r) {
         return !doneStepTexts(r).isEmpty();
     }
@@ -1452,10 +1546,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Partager le résumé");
         choices.add("Partager le titre");
         choices.add("Copier les ingrédients");
+        choices.add("Compter les ingrédients");
+        choices.add("Compter les étapes");
         if (!checkedTexts(r).isEmpty()) {
             choices.add("Partager les ingrédients restants");
             choices.add("Copier les ingrédients restants");
             choices.add("Copier les ingrédients cochés");
+            choices.add("Partager les ingrédients cochés");
+            choices.add("Voir les ingrédients cochés");
+            choices.add("Compter les ingrédients cochés");
             choices.add("Réinitialiser les coches");
         }
         if (hasDoneSteps(r)) choices.add("Réinitialiser les étapes faites");
@@ -1521,12 +1620,22 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             shareTitle(r);
                         } else if (choice.equals("Copier les ingrédients")) {
                             copyIngredients(r);
+                        } else if (choice.equals("Compter les ingrédients")) {
+                            countIngredientsFromGrid(r);
+                        } else if (choice.equals("Compter les étapes")) {
+                            countStepsFromGrid(r);
                         } else if (choice.equals("Partager les ingrédients restants")) {
                             shareRemainingIngredients(r);
                         } else if (choice.equals("Copier les ingrédients restants")) {
                             copyRemainingIngredients(r);
                         } else if (choice.equals("Copier les ingrédients cochés")) {
                             copyCheckedIngredients(r);
+                        } else if (choice.equals("Partager les ingrédients cochés")) {
+                            shareCheckedIngredients(r);
+                        } else if (choice.equals("Voir les ingrédients cochés")) {
+                            viewCheckedIngredients(r);
+                        } else if (choice.equals("Compter les ingrédients cochés")) {
+                            countCheckedIngredientsFromGrid(r);
                         } else if (choice.equals("Réinitialiser les coches")) {
                             resetChecked(r);
                         } else if (choice.equals("Réinitialiser les étapes faites")) {
