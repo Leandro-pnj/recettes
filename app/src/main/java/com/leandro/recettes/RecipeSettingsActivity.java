@@ -6,10 +6,12 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -32,7 +34,16 @@ public class RecipeSettingsActivity extends Screen {
             return;
         }
         build("Réglages");
-        content.addView(Ui.text(this, recipe.title, 19, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        final TextView titleView = Ui.text(this, recipe.title, 19, Ui.GREY);
+        content.addView(titleView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView rename = Ui.link(this, "Renommer la recette");
+        rename.setTextColor(Ui.GREY);
+        rename.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                renameRecipe(titleView);
+            }
+        });
+        content.addView(rename, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         final TextView summaryView = Ui.text(this, summaryText(recipe), 16, Ui.GREY);
         summaryView.setVisibility(summaryText(recipe).length() > 0 ? View.VISIBLE : View.GONE);
         content.addView(summaryView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
@@ -75,6 +86,22 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(favoriteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView portionsLink = Ui.link(this, "Portions");
+        portionsLink.setTextColor(Ui.GREY);
+        portionsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                changeServings(summaryView);
+            }
+        });
+        content.addView(portionsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView timesLink = Ui.link(this, "Temps");
+        timesLink.setTextColor(Ui.GREY);
+        timesLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                changeTimes(summaryView);
+            }
+        });
+        content.addView(timesLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copyTitle = Ui.link(this, "Copier le titre");
         copyTitle.setTextColor(Ui.GREY);
         copyTitle.setOnClickListener(new View.OnClickListener() {
@@ -89,10 +116,30 @@ public class RecipeSettingsActivity extends Screen {
                     + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)), 16, Ui.GREY),
                     Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         }
-        if (recipe.note != null && recipe.note.length() > 0) {
-            content.addView(Ui.text(this, "Note", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
-            content.addView(Ui.text(this, recipe.note, 17, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        if (recipe.updated > 0) {
+            String createdDay = recipe.created > 0
+                    ? new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)) : "";
+            String updatedDay = new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.updated));
+            if (!updatedDay.equals(createdDay)) {
+                content.addView(Ui.text(this, "Modifiée le " + updatedDay, 16, Ui.GREY),
+                        Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+            }
         }
+        final TextView noteTitle = Ui.text(this, "Note", 17, Ui.INK);
+        final TextView noteView = Ui.text(this, recipe.note == null ? "" : recipe.note, 17, Ui.GREY);
+        boolean hasNote = recipe.note != null && recipe.note.length() > 0;
+        noteTitle.setVisibility(hasNote ? View.VISIBLE : View.GONE);
+        noteView.setVisibility(hasNote ? View.VISIBLE : View.GONE);
+        content.addView(noteTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        content.addView(noteView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView editNote = Ui.link(this, "Modifier la note");
+        editNote.setTextColor(Ui.GREY);
+        editNote.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                changeNote(noteTitle, noteView);
+            }
+        });
+        content.addView(editNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
         link = Ui.field(this, "https://vm.tiktok.com/...", false);
@@ -212,6 +259,144 @@ public class RecipeSettingsActivity extends Screen {
             summary.append("Catégorie : ").append(r.category);
         }
         return summary.toString();
+    }
+
+    private void renameRecipe(final TextView titleView) {
+        final EditText field = Ui.field(this, "Titre de la recette", false);
+        field.setText(recipe.title == null ? "" : recipe.title);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Renommer la recette")
+                .setView(field)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = field.getText().toString().trim();
+                if (name.length() == 0) {
+                    field.setError("Titre obligatoire");
+                    return;
+                }
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.title = name;
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.title = name;
+                titleView.setText(name);
+                dialog.dismiss();
+            }
+        });
+    }
+
+    private void updateSummaryView(TextView summaryView) {
+        String text = summaryText(recipe);
+        summaryView.setText(text);
+        summaryView.setVisibility(text.length() > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private static int intValue(EditText field) {
+        String value = field.getText().toString().trim();
+        if (value.length() == 0) return 0;
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            field.setError("Nombre invalide");
+            return -1;
+        }
+    }
+
+    private void changeServings(final TextView summaryView) {
+        final EditText field = Ui.field(this, "Portions", false);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(recipe.servings > 0 ? String.valueOf(recipe.servings) : "");
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Portions")
+                .setView(field)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                int value = intValue(field);
+                if (value < 0) return;
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.servings = value;
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.servings = value;
+                updateSummaryView(summaryView);
+                dialog.dismiss();
+            }
+        });
+    }
+
+    private void changeTimes(final TextView summaryView) {
+        LinearLayout box = Ui.column(this);
+        final EditText prep = Ui.field(this, "Préparation (min)", false);
+        prep.setInputType(InputType.TYPE_CLASS_NUMBER);
+        prep.setText(recipe.prepMinutes > 0 ? String.valueOf(recipe.prepMinutes) : "");
+        final EditText cook = Ui.field(this, "Cuisson (min)", false);
+        cook.setInputType(InputType.TYPE_CLASS_NUMBER);
+        cook.setText(recipe.cookMinutes > 0 ? String.valueOf(recipe.cookMinutes) : "");
+        box.addView(prep, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
+        box.addView(cook, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Temps")
+                .setView(box)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                int prepValue = intValue(prep);
+                if (prepValue < 0) return;
+                int cookValue = intValue(cook);
+                if (cookValue < 0) return;
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.prepMinutes = prepValue;
+                    current.cookMinutes = cookValue;
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.prepMinutes = prepValue;
+                recipe.cookMinutes = cookValue;
+                updateSummaryView(summaryView);
+                dialog.dismiss();
+            }
+        });
+    }
+
+    private void changeNote(final TextView noteTitle, final TextView noteView) {
+        final EditText field = Ui.field(this, "Note (facultatif)", true);
+        field.setText(recipe.note == null ? "" : recipe.note);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Modifier la note")
+                .setView(field)
+                .setPositiveButton("Enregistrer", null)
+                .setNegativeButton("Annuler", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String text = field.getText().toString().trim();
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current != null) {
+                    current.note = text;
+                    Store.save(RecipeSettingsActivity.this, current);
+                }
+                recipe.note = text;
+                noteView.setText(text);
+                int visibility = text.length() > 0 ? View.VISIBLE : View.GONE;
+                noteTitle.setVisibility(visibility);
+                noteView.setVisibility(visibility);
+                dialog.dismiss();
+            }
+        });
     }
 
     private void chooseCategory(final TextView categoryLink, final TextView summaryView) {
