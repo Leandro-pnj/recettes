@@ -13,6 +13,10 @@ import android.widget.EditText;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /** Reglages d'une recette : lien TikTok et ouverture directe. */
 public class RecipeSettingsActivity extends Screen {
     private Recipe recipe;
@@ -58,6 +62,33 @@ public class RecipeSettingsActivity extends Screen {
         content.addView(Ui.text(this, ingredientCount + (ingredientCount > 1 ? " ingrédients" : " ingrédient")
                 + "  ·  " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        final TextView favoriteLink = Ui.link(this, "Favori : " + (recipe.favorite ? "oui" : "non"));
+        favoriteLink.setTextColor(Ui.GREY);
+        favoriteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                if (current == null) return;
+                current.favorite = !current.favorite;
+                Store.save(RecipeSettingsActivity.this, current);
+                recipe.favorite = current.favorite;
+                favoriteLink.setText("Favori : " + (recipe.favorite ? "oui" : "non"));
+            }
+        });
+        content.addView(favoriteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyTitle = Ui.link(this, "Copier le titre");
+        copyTitle.setTextColor(Ui.GREY);
+        copyTitle.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Ui.copy(RecipeSettingsActivity.this, recipe.title);
+                Ui.message(RecipeSettingsActivity.this, "Titre copié", "Le titre est dans le presse-papiers.");
+            }
+        });
+        content.addView(copyTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        if (recipe.created > 0) {
+            content.addView(Ui.text(this, "Ajoutée le "
+                    + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)), 16, Ui.GREY),
+                    Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        }
         if (recipe.note != null && recipe.note.length() > 0) {
             content.addView(Ui.text(this, "Note", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
             content.addView(Ui.text(this, recipe.note, 17, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
