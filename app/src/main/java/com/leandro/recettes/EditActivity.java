@@ -508,6 +508,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(unnumberStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stripStepBulletsLink = Ui.link(this, "Retirer les puces des étapes");
+        stripStepBulletsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                stripStepBullets();
+            }
+        });
+        content.addView(stripStepBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView addStepBulletsLink = Ui.link(this, "Mettre des tirets devant les étapes");
+        addStepBulletsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                addStepBullets();
+            }
+        });
+        content.addView(addStepBulletsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView stepsWithoutNumberLink = Ui.link(this, "Étapes sans numéro");
         stepsWithoutNumberLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -515,6 +529,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stepsWithoutNumberLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsWithoutFinalDotLink = Ui.link(this, "Étapes sans point final");
+        stepsWithoutFinalDotLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStepsWithoutFinalDot();
+            }
+        });
+        content.addView(stepsWithoutFinalDotLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsLowercaseLink = Ui.link(this, "Étapes qui commencent par une minuscule");
+        stepsLowercaseLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStepsStartingLowercase();
+            }
+        });
+        content.addView(stepsLowercaseLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView duplicateStepsLink = Ui.link(this, "Étapes en double");
+        duplicateStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showDuplicateSteps();
+            }
+        });
+        content.addView(duplicateStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView finalDotLink = Ui.link(this, "Ajouter un point à la fin des étapes");
         finalDotLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1811,6 +1846,135 @@ public class EditActivity extends Screen {
         for (int i = 0; i < out.size(); i++) addRow(ingredients, out.get(i), false);
         Toast.makeText(this, changed + (changed > 1 ? " lignes séparées" : " ligne séparée"),
                 Toast.LENGTH_SHORT).show();
+    }
+
+    private void stripStepBullets() {
+        if (steps == null) return;
+        int changed = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = stripBullet(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        Toast.makeText(this, changed == 0 ? "Aucune puce"
+                : changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private void addStepBullets() {
+        if (steps == null) return;
+        int changed = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0) continue;
+            if (!stripBullet(s).equals(s)) continue;
+            e.setText("- " + s);
+            changed++;
+        }
+        Toast.makeText(this, changed == 0 ? "Déjà toutes en tirets"
+                : changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private void showStepsWithoutFinalDot() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            char last = s.charAt(s.length() - 1);
+            if (last == '.' || last == '!' || last == '?' || last == '…') continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Étape " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Étapes ponctuées", "Toutes les étapes se terminent par un point.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes sans point final")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showStepsStartingLowercase() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            char first = s.charAt(0);
+            if (!Character.isLetter(first) || !Character.isLowerCase(first)) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Étape " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Étapes en majuscule", "Toutes les étapes commencent par une majuscule.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes qui commencent par une minuscule")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showDuplicateSteps() {
+        if (steps == null) return;
+        ArrayList<String> texts = new ArrayList<String>();
+        ArrayList<String> lower = new ArrayList<String>();
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            texts.add(s);
+            lower.add(s.toLowerCase());
+        }
+        ArrayList<String> seen = new ArrayList<String>();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < texts.size(); i++) {
+            String key = lower.get(i);
+            if (seen.contains(key)) continue;
+            int count = 0;
+            for (int j = 0; j < lower.size(); j++) {
+                if (lower.get(j).equals(key)) count++;
+            }
+            if (count > 1) {
+                seen.add(key);
+                String shortText = texts.get(i).length() > 60 ? texts.get(i).substring(0, 60) + "…" : texts.get(i);
+                if (sb.length() > 0) sb.append("\n");
+                sb.append("- ").append(shortText).append(" (").append(count).append(" fois)");
+            }
+        }
+        if (seen.isEmpty()) {
+            Ui.message(this, "Étapes en double", "Aucune étape en double.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes en double")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void showStepsWithoutNumber() {
