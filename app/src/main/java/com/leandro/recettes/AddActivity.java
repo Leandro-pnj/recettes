@@ -14,6 +14,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -182,6 +183,16 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(columns, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        final TextView ringtone = Ui.link(this, ringtoneText());
+        ringtone.setTextColor(Ui.GREY);
+        ringtone.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean value = !getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("sonnerie", false);
+                getSharedPreferences("accueil", MODE_PRIVATE).edit().putBoolean("sonnerie", value).apply();
+                ringtone.setText(ringtoneText());
+            }
+        });
+        content.addView(ringtone, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         TextView resetDisplay = Ui.link(this, "Réinitialiser les réglages d'affichage");
         resetDisplay.setTextColor(Ui.GREY);
         resetDisplay.setOnClickListener(new View.OnClickListener() {
@@ -190,6 +201,54 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(resetDisplay, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        addResetLink("Réinitialiser les filtres de l'accueil", "accueil",
+                new String[]{"recherche", "favoris", "rapides", "photo", "note", "catfilter", "crefiltre", "recentes"},
+                "Réinitialiser les filtres de l'accueil ?",
+                "La recherche et les filtres favoris, rapides, photo, note, catégorie, créateur et récentes seront effacés.");
+        addResetLink("Réinitialiser les coches d'ingrédients", "coches", null,
+                "Réinitialiser les coches d'ingrédients ?",
+                "Les ingrédients cochés de toutes les recettes seront décochés.");
+        addResetLink("Réinitialiser les étapes faites", "etapesfaites", null,
+                "Réinitialiser les étapes faites ?",
+                "La progression des étapes faites de toutes les recettes sera effacée.");
+        addResetLink("Réinitialiser la lecture en cours", "lecture", null,
+                "Réinitialiser la lecture en cours ?",
+                "La page d'étape mémorisée pour chaque recette sera oubliée.");
+        addResetLink("Réinitialiser le dernier minuteur", "minuteur", null,
+                "Réinitialiser le dernier minuteur ?",
+                "La durée du dernier minuteur utilisé sera oubliée.");
+    }
+
+    private void addResetLink(String label, final String prefsName, final String[] keys,
+                              final String title, final String message) {
+        TextView link = Ui.link(this, label);
+        link.setTextColor(Ui.GREY);
+        link.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmReset(prefsName, keys, title, message);
+            }
+        });
+        content.addView(link, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmReset(final String prefsName, final String[] keys, String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        SharedPreferences.Editor editor = getSharedPreferences(prefsName, MODE_PRIVATE).edit();
+                        if (keys == null) {
+                            editor.clear();
+                        } else {
+                            for (int i = 0; i < keys.length; i++) editor.remove(keys[i]);
+                        }
+                        editor.apply();
+                        Toast.makeText(AddActivity.this, "Réinitialisé", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmResetDisplay(final TextView screen, final TextView columns) {
@@ -328,6 +387,11 @@ public class AddActivity extends Screen {
     private String screenText() {
         boolean on = getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("ecran", true);
         return "Garder l'écran allumé : " + (on ? "oui" : "non");
+    }
+
+    private String ringtoneText() {
+        boolean on = getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("sonnerie", false);
+        return "Sonnerie du minuteur : " + (on ? "oui" : "non");
     }
 
     private void chooseTextSize() {
