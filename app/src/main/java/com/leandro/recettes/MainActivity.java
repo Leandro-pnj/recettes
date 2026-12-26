@@ -73,6 +73,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private boolean favoritesOnly;
     private boolean quickOnly;
     private TextView quickLabel;
+    private boolean longOnly;
+    private TextView longLabel;
     private boolean photoOnly;
     private TextView photoLabel;
     private boolean noteOnly;
@@ -91,6 +93,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
         quickOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("rapides", false);
+        longOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("longues", false);
         recentOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("recentes", false);
         categoryFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("catfilter", "");
         creatorFilter = getSharedPreferences(PREFS, MODE_PRIVATE).getString("crefiltre", "");
@@ -180,7 +183,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 11;
+                sortMode = (sortMode + 1) % 13;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -304,6 +307,19 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             }
         });
         extraRow.addView(recentLabel);
+        longLabel = Ui.link(this, longText());
+        longLabel.setTextSize(15);
+        longLabel.setTextColor(Ui.GREY);
+        longLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        longLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                longOnly = !longOnly;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("longues", longOnly).apply();
+                longLabel.setText(longText());
+                applyFilter();
+            }
+        });
+        extraRow.addView(longLabel);
         undoLabel = Ui.link(this, "Annuler la suppression");
         undoLabel.setTextSize(14);
         undoLabel.setTextColor(Ui.INK);
@@ -368,6 +384,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortMode = prefs.getInt("tri", 0);
         favoritesOnly = prefs.getBoolean("favoris", false);
         quickOnly = prefs.getBoolean("rapides", false);
+        longOnly = prefs.getBoolean("longues", false);
         photoOnly = prefs.getBoolean("photo", false);
         noteOnly = prefs.getBoolean("note", false);
         recentOnly = prefs.getBoolean("recentes", false);
@@ -403,6 +420,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 8) return "Tri : ingrédients";
         if (sortMode == 9) return "Tri : anciennes";
         if (sortMode == 10) return "Tri : étapes";
+        if (sortMode == 11) return "Tri : moins d'étapes";
+        if (sortMode == 12) return "Tri : anciennes modifications";
         return "Tri : récentes";
     }
 
@@ -519,6 +538,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         quickOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("rapides", false).apply();
         if (quickLabel != null) quickLabel.setText(quickText());
+        longOnly = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("longues", false).apply();
+        if (longLabel != null) longLabel.setText(longText());
         photoOnly = false;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("photo", false).apply();
         if (photoLabel != null) photoLabel.setText(photoText());
@@ -681,6 +703,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return quickOnly ? "Rapides : oui" : "Rapides : non";
     }
 
+    private String longText() {
+        return longOnly ? "Longues : oui" : "Longues : non";
+    }
+
     private String photoText() {
         return photoOnly ? "Photo : oui" : "Photo : non";
     }
@@ -810,6 +836,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             Recipe r = recipes.get(i);
             if (favoritesOnly && !r.favorite) continue;
             if (quickOnly && (totalTime(r) == 0 || totalTime(r) > 30)) continue;
+            if (longOnly && totalTime(r) <= 60) continue;
             if (photoOnly && (r.photo == null || r.photo.length() == 0)) continue;
             if (noteOnly && (r.note == null || r.note.trim().length() == 0)) continue;
             if (recentOnly && r.created < recentLimit) continue;
@@ -838,6 +865,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             int withCreator = 0;
             int withFavorite = 0;
             int quickCount = 0;
+            int longCount = 0;
             int noCategoryCount = 0;
             for (int i = 0; i < shown.size(); i++) {
                 Recipe r = shown.get(i);
@@ -847,6 +875,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 if (r.favorite) withFavorite++;
                 int time = totalTime(r);
                 if (time > 0 && time <= 30) quickCount++;
+                if (time > 60) longCount++;
                 if (r.category == null || r.category.length() == 0) noCategoryCount++;
             }
             String label = count + (count > 1 ? " recettes" : " recette");
@@ -855,6 +884,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (withCreator > 0) label += "  ·  " + withCreator + " avec créateur";
             if (withFavorite > 0) label += "  ·  " + withFavorite + (withFavorite > 1 ? " favorites" : " favorite");
             if (quickCount > 0) label += "  ·  " + quickCount + " rapides";
+            if (longCount > 0) label += "  ·  " + longCount + (longCount > 1 ? " longues" : " longue");
             if (noCategoryCount > 0) label += "  ·  " + noCategoryCount + " sans catégorie";
             int hidden = recipes.size() - count;
             if (hidden > 0) label += "  ·  " + hidden + (hidden > 1 ? " masquées" : " masquée");
@@ -865,11 +895,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (photoLabel != null) photoLabel.setText(photoText());
         if (noteLabel != null) noteLabel.setText(noteText());
         if (recentLabel != null) recentLabel.setText(recentText());
+        if (longLabel != null) longLabel.setText(longText());
         if (categoryFilterLabel != null) categoryFilterLabel.setText(categoryFilterText());
         if (creatorFilterLabel != null) creatorFilterLabel.setText(creatorFilterText());
         updateResumeLabel();
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
-                || favoritesOnly || quickOnly || photoOnly || noteOnly || recentOnly
+                || favoritesOnly || quickOnly || longOnly || photoOnly || noteOnly || recentOnly
                 || categoryFilter.length() > 0 || creatorFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
         if (recipes.isEmpty()) {
@@ -884,6 +915,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             else if (quickOnly) message = "Aucune recette rapide";
             else if (noteOnly) message = "Aucune recette avec note";
             else if (recentOnly) message = "Aucune recette récente";
+            else if (longOnly) message = "Aucune recette longue";
             else if (creatorFilter.length() > 0) {
                 message = NO_CREATOR.equals(creatorFilter)
                         ? "Aucune recette sans créateur" : "Aucune recette de ce créateur";
@@ -976,6 +1008,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     int sa = a.steps.size();
                     int sb = b.steps.size();
                     if (sa != sb) return sa > sb ? -1 : 1;
+                } else if (mode == 11) {
+                    int sa = a.steps.size();
+                    int sb = b.steps.size();
+                    if (sa != sb) return sa < sb ? -1 : 1;
+                    int c = plain(a.title).compareTo(plain(b.title));
+                    if (c != 0) return c;
+                } else if (mode == 12) {
+                    long ma = a.updated > 0 ? a.updated : a.created;
+                    long mb = b.updated > 0 ? b.updated : b.created;
+                    if (ma != mb) return ma < mb ? -1 : 1;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -1145,6 +1187,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Copier le titre");
         choices.add("Copier le créateur");
         choices.add("Copier le lien de la vidéo");
+        choices.add("Copier la catégorie");
         choices.add("Changer la catégorie");
         choices.add("Changer le créateur");
         choices.add("Copier la recette");
@@ -1205,6 +1248,13 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             copyCreator(r);
                         } else if (choice.equals("Copier le lien de la vidéo")) {
                             copyVideoLink(r);
+                        } else if (choice.equals("Copier la catégorie")) {
+                            if (r.category == null || r.category.length() == 0) {
+                                Toast.makeText(MainActivity.this, "Aucune catégorie", Toast.LENGTH_SHORT).show();
+                            } else {
+                                Ui.copy(MainActivity.this, r.category);
+                                Toast.makeText(MainActivity.this, "Catégorie copiée", Toast.LENGTH_SHORT).show();
+                            }
                         } else if (choice.equals("Changer la catégorie")) {
                             chooseCategory(r);
                         } else if (choice.equals("Changer le créateur")) {

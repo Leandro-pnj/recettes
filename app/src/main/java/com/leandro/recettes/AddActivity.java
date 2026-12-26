@@ -202,9 +202,9 @@ public class AddActivity extends Screen {
         });
         content.addView(resetDisplay, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         addResetLink("Réinitialiser les filtres de l'accueil", "accueil",
-                new String[]{"recherche", "favoris", "rapides", "photo", "note", "catfilter", "crefiltre", "recentes"},
+                new String[]{"recherche", "favoris", "rapides", "longues", "photo", "note", "catfilter", "crefiltre", "recentes"},
                 "Réinitialiser les filtres de l'accueil ?",
-                "La recherche et les filtres favoris, rapides, photo, note, catégorie, créateur et récentes seront effacés.");
+                "La recherche et les filtres favoris, rapides, longues, photo, note, catégorie, créateur et récentes seront effacés.");
         addResetLink("Réinitialiser les coches d'ingrédients", "coches", null,
                 "Réinitialiser les coches d'ingrédients ?",
                 "Les ingrédients cochés de toutes les recettes seront décochés.");
