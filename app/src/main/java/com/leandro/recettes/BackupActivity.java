@@ -65,6 +65,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportFavorites, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportCategory = Ui.button(this, "Exporter une catégorie", false);
+        exportCategory.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseExportCategory();
+            }
+        });
+        content.addView(exportCategory, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -127,6 +134,14 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(verify, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView verifyAll = Ui.link(this, "Vérifier toutes les sauvegardes");
+        verifyAll.setTextColor(Ui.GREY);
+        verifyAll.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                verifyAll();
+            }
+        });
+        content.addView(verifyAll, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         summary = Ui.text(this, "", 17, Ui.GREY);
         content.addView(summary, Ui.lp(this, Ui.MATCH, Ui.WRAP, 20));
         status = Ui.text(this, "", 18, Ui.INK);
@@ -457,6 +472,89 @@ public class BackupActivity extends Screen {
             status.setText("Import impossible : " + e.getMessage());
         }
         updateSummary();
+    }
+
+    private void verifyAll() {
+        ArrayList<File> files = backups();
+        if (files.isEmpty()) {
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            return;
+        }
+        int ok = 0;
+        int bad = 0;
+        int total = 0;
+        for (int i = 0; i < files.size(); i++) {
+            try {
+                BackupInfo info = readBackup(files.get(i));
+                ok++;
+                total += info.recipes;
+            } catch (Exception e) {
+                bad++;
+            }
+        }
+        String message = ok + (ok > 1 ? " sauvegardes lisibles" : " sauvegarde lisible")
+                + (bad > 0 ? ", " + bad + (bad > 1 ? " illisibles" : " illisible") : "")
+                + ".\n\n" + total + " recette(s) trouvée(s) au total.";
+        Ui.message(this, "Vérification terminée", message);
+    }
+
+    private void chooseExportCategory() {
+        List<Recipe> all = Store.all(this);
+        ArrayList<String> categories = new ArrayList<String>();
+        for (int i = 0; i < all.size(); i++) {
+            String cat = all.get(i).category;
+            if (cat != null && cat.length() > 0 && !categories.contains(cat)) categories.add(cat);
+        }
+        if (categories.isEmpty()) {
+            Ui.message(this, "Aucune catégorie", "Aucune recette n'a de catégorie enregistrée.");
+            return;
+        }
+        Collections.sort(categories, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = categories.toArray(new String[categories.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Exporter quelle catégorie ?")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        exportCategory(items[which]);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void exportCategory(String category) {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            if (category.equals(all.get(i).category)) chosen.add(all.get(i));
+        }
+        if (chosen.isEmpty()) {
+            Ui.message(this, "Aucune recette", "Aucune recette n'est dans cette catégorie.");
+            return;
+        }
+        try {
+            File out = writeBackup("Recettes-" + safeName(category) + "-", chosen);
+            status.setText(chosen.size() + " recette(s) de la catégorie « " + category
+                    + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+        } catch (Exception e) {
+            status.setText("Export impossible : " + e.getMessage());
+        }
+        updateSummary();
+    }
+
+    private static String safeName(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+                out.append(ch);
+            } else if (ch == 'é' || ch == 'è' || ch == 'ê') {
+                out.append('e');
+            } else if (ch == ' ') {
+                out.append('-');
+            }
+        }
+        return out.length() == 0 ? "categorie" : out.toString();
     }
 
     private void chooseDelete() {

@@ -27,25 +27,26 @@ public class RecipeSettingsActivity extends Screen {
         }
         build("Réglages");
         content.addView(Ui.text(this, recipe.title, 19, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
-        StringBuilder summary = new StringBuilder();
-        if (recipe.servings > 0) {
-            summary.append("Pour ").append(recipe.servings).append(recipe.servings > 1 ? " personnes" : " personne");
+        final TextView summaryView = Ui.text(this, summaryText(recipe), 16, Ui.GREY);
+        summaryView.setVisibility(summaryText(recipe).length() > 0 ? View.VISIBLE : View.GONE);
+        content.addView(summaryView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        final TextView categoryLink = Ui.link(this, "Catégorie : "
+                + (recipe.category != null && recipe.category.length() > 0 ? recipe.category : "Aucune"));
+        categoryLink.setTextColor(Ui.GREY);
+        categoryLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chooseCategory(categoryLink, summaryView);
+            }
+        });
+        content.addView(categoryLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        int ingredientCount = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) ingredientCount++;
         }
-        if (recipe.prepMinutes > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
-            summary.append("Préparation : ").append(recipe.prepMinutes).append(" min");
-        }
-        if (recipe.cookMinutes > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
-            summary.append("Cuisson : ").append(recipe.cookMinutes).append(" min");
-        }
-        if (recipe.category != null && recipe.category.length() > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
-            summary.append("Catégorie : ").append(recipe.category);
-        }
-        if (summary.length() > 0) {
-            content.addView(Ui.text(this, summary.toString(), 16, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
-        }
+        int stepCount = recipe.steps.size();
+        content.addView(Ui.text(this, ingredientCount + (ingredientCount > 1 ? " ingrédients" : " ingrédient")
+                + "  ·  " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
+                Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
         link = Ui.field(this, "https://vm.tiktok.com/...", false);
@@ -131,6 +132,53 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(backup, Ui.lp(this, Ui.MATCH, Ui.WRAP, 30));
+    }
+
+    private static String summaryText(Recipe r) {
+        StringBuilder summary = new StringBuilder();
+        if (r.servings > 0) {
+            summary.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+        }
+        if (r.prepMinutes > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Préparation : ").append(r.prepMinutes).append(" min");
+        }
+        if (r.cookMinutes > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Cuisson : ").append(r.cookMinutes).append(" min");
+        }
+        if (r.category != null && r.category.length() > 0) {
+            if (summary.length() > 0) summary.append("  ·  ");
+            summary.append("Catégorie : ").append(r.category);
+        }
+        return summary.toString();
+    }
+
+    private void chooseCategory(final TextView categoryLink, final TextView summaryView) {
+        final String[] options = {"Aucune", "Entrée", "Plat", "Dessert", "Boisson", "Autre"};
+        int current = 0;
+        for (int i = 1; i < options.length; i++) {
+            if (options[i].equals(recipe.category)) current = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Catégorie")
+                .setSingleChoiceItems(options, current, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe currentRecipe = Store.get(RecipeSettingsActivity.this, recipe.id);
+                        if (currentRecipe != null) {
+                            currentRecipe.category = which == 0 ? "" : options[which];
+                            Store.save(RecipeSettingsActivity.this, currentRecipe);
+                        }
+                        recipe.category = which == 0 ? "" : options[which];
+                        categoryLink.setText("Catégorie : " + (recipe.category.length() > 0 ? recipe.category : "Aucune"));
+                        String text = summaryText(recipe);
+                        summaryView.setText(text);
+                        summaryView.setVisibility(text.length() > 0 ? View.VISIBLE : View.GONE);
+                        d.dismiss();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmDelete() {

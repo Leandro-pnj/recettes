@@ -5,6 +5,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.StatFs;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -12,6 +14,10 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+
+import java.io.File;
+import java.util.List;
+import java.util.Locale;
 
 public class AddActivity extends Screen {
     private static final int EDIT = 1;
@@ -76,6 +82,8 @@ public class AddActivity extends Screen {
         int total = Store.all(this).size();
         content.addView(Ui.text(this, total + (total > 1 ? " recettes enregistrées" : " recette enregistrée"), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        content.addView(Ui.text(this, freeSpaceText(), 16, Ui.GREY),
+                Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         big("Depuis TikTok", new View.OnClickListener() {
             public void onClick(View v) {
                 show(LINK);
@@ -100,6 +108,14 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(help, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
+        TextView stats = Ui.link(this, "Statistiques");
+        stats.setTextColor(Ui.GREY);
+        stats.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStats();
+            }
+        });
+        content.addView(stats, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         TextView backup = Ui.link(this, "Sauvegarde de mes recettes");
         backup.setTextColor(Ui.GREY);
         backup.setOnClickListener(new View.OnClickListener() {
@@ -163,6 +179,57 @@ public class AddActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private static String freeSpaceText() {
+        try {
+            File path = Environment.getExternalStorageDirectory();
+            StatFs stat = new StatFs(path.getPath());
+            long bytes = (long) stat.getAvailableBlocks() * (long) stat.getBlockSize();
+            String value;
+            if (bytes >= 1024L * 1024L * 1024L) {
+                value = String.format(Locale.FRANCE, "%.1f Go", bytes / (1024.0 * 1024.0 * 1024.0));
+            } else if (bytes >= 1024L * 1024L) {
+                value = String.format(Locale.FRANCE, "%.1f Mo", bytes / (1024.0 * 1024.0));
+            } else {
+                value = (bytes / 1024L) + " Ko";
+            }
+            return "Espace libre : " + value;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void showStats() {
+        List<Recipe> all = Store.all(this);
+        int favorites = 0;
+        int photos = 0;
+        String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
+        int[] counts = new int[categories.length];
+        int none = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.favorite) favorites++;
+            if (r.photo != null && r.photo.length() > 0) photos++;
+            boolean found = false;
+            for (int j = 0; j < categories.length; j++) {
+                if (categories[j].equals(r.category)) {
+                    counts[j]++;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) none++;
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(all.size()).append(all.size() > 1 ? " recettes" : " recette").append("\n");
+        text.append(favorites).append(favorites > 1 ? " favorites" : " favorite").append("\n");
+        text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
+        for (int j = 0; j < categories.length; j++) {
+            if (counts[j] > 0) text.append("\n").append(categories[j]).append(" : ").append(counts[j]);
+        }
+        if (none > 0) text.append("\nSans catégorie : ").append(none);
+        Ui.message(this, "Statistiques", text.toString());
     }
 
     private void showHelp() {
