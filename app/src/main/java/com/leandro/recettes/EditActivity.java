@@ -201,6 +201,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView emptyLinesLink = Ui.link(this, "Compter les lignes vides");
+        emptyLinesLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countEmptyLines();
+            }
+        });
+        content.addView(emptyLinesLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         countsLabel = Ui.text(this, "", 16, Ui.GREY);
         content.addView(countsLabel, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
         favoriteBox = new CheckBox(this);
@@ -250,6 +257,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(clearCreator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView reuseCreatorLink = Ui.link(this, "Réutiliser un créateur");
+        reuseCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                reuseCreator();
+            }
+        });
+        content.addView(reuseCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Lien de la vidéo");
         videoLink = Ui.field(this, "https://... (facultatif)", false);
@@ -453,6 +467,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView shortIngredientsLink = Ui.link(this, "Ingrédients très courts");
+        shortIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showShortIngredients();
+            }
+        });
+        content.addView(shortIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView noQuantityLink = Ui.link(this, "Ingrédients sans quantité");
         noQuantityLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -585,6 +606,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView shortStepsLink = Ui.link(this, "Étapes très courtes");
+        shortStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showShortSteps();
+            }
+        });
+        content.addView(shortStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView stepCharsLink = Ui.link(this, "Compter les caractères des étapes");
         stepCharsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -670,6 +698,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(dateNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView noteCharsLink = Ui.link(this, "Compter les caractères de la note");
+        noteCharsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countNoteCharacters();
+            }
+        });
+        content.addView(noteCharsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
@@ -2149,6 +2184,144 @@ public class EditActivity extends Screen {
         }
         Toast.makeText(this, changed == 0 ? "Étapes déjà ponctuées"
                 : changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private void reuseCreator() {
+        final ArrayList<String> names = new ArrayList<String>();
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            String value = other.creator == null ? "" : other.creator.trim();
+            if (value.length() == 0) continue;
+            boolean known = false;
+            for (int j = 0; j < names.size(); j++) {
+                if (names.get(j).equalsIgnoreCase(value)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) names.add(value);
+        }
+        if (names.isEmpty()) {
+            Ui.message(this, "Aucun créateur à réutiliser",
+                    "Aucune autre recette n'a de créateur enregistré.");
+            return;
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = names.toArray(new String[names.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Réutiliser un créateur")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        applyReusedCreator(items[which]);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void applyReusedCreator(final String value) {
+        String current = creator.getText().toString().trim();
+        if (current.startsWith("@")) current = current.substring(1).trim();
+        if (current.length() > 0 && !current.equalsIgnoreCase(value)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer le créateur ?")
+                    .setMessage("Le créateur actuel sera remplacé par « " + value + " ».")
+                    .setPositiveButton("Remplacer", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            creator.setText(value);
+                            Toast.makeText(EditActivity.this, "Créateur repris", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        creator.setText(value);
+        Toast.makeText(this, "Créateur repris", Toast.LENGTH_SHORT).show();
+    }
+
+    private void countEmptyLines() {
+        int emptyIngredients = countEmpty(ingredients);
+        int emptySteps = countEmpty(steps);
+        int total = emptyIngredients + emptySteps;
+        if (total == 0) {
+            Ui.message(this, "Lignes vides", "Aucune ligne vide dans les ingrédients ni les étapes.");
+            return;
+        }
+        String message = emptyIngredients + (emptyIngredients > 1 ? " ingrédients vides"
+                : " ingrédient vide") + " et " + emptySteps + (emptySteps > 1 ? " étapes vides."
+                : " étape vide.");
+        Ui.message(this, "Lignes vides", message);
+    }
+
+    private void countNoteCharacters() {
+        if (note == null) return;
+        String value = note.getText().toString();
+        if (value.trim().length() == 0) {
+            Ui.message(this, "Note vide", "La note ne contient aucun texte.");
+            return;
+        }
+        int chars = value.length();
+        int lines = value.split("\n", -1).length;
+        Ui.message(this, "Caractères de la note", chars + (chars > 1 ? " caractères" : " caractère")
+                + " sur " + lines + (lines > 1 ? " lignes." : " ligne."));
+    }
+
+    private void showShortIngredients() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (s.endsWith(":") || s.length() > 3) continue;
+            items.add("- Ingrédient " + n + " : " + s);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucun ingrédient très court",
+                    "Aucun ingrédient ne fait 3 caractères ou moins.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients très courts")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showShortSteps() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.length() > 25) continue;
+            items.add("- Étape " + (i + 1) + " (" + s.length() + " caractères) : " + s);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucune étape très courte",
+                    "Aucune étape ne fait 25 caractères ou moins.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes très courtes")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void cleanTitleAndCreator() {
