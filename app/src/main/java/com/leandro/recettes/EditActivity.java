@@ -152,6 +152,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(pasteTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView reuseTitleLink = Ui.link(this, "Réutiliser un titre");
+        reuseTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                reuseTitle();
+            }
+        });
+        content.addView(reuseTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView capitalizeTitleLink = Ui.link(this, "Majuscule au début du titre");
+        capitalizeTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                capitalizeTitleField();
+            }
+        });
+        content.addView(capitalizeTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView cleanTitleCreator = Ui.link(this, "Nettoyer le titre et le créateur");
         cleanTitleCreator.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -404,6 +418,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(splitIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView frenchDecimalsLink = Ui.link(this, "Décimales à la française");
+        frenchDecimalsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                frenchDecimals();
+            }
+        });
+        content.addView(frenchDecimalsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView fractionsLink = Ui.link(this, "Convertir les fractions en nombres");
+        fractionsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                convertFractions();
+            }
+        });
+        content.addView(fractionsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView longIngredientsLink = Ui.link(this, "Ingrédients très longs");
+        longIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showLongIngredients();
+            }
+        });
+        content.addView(longIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView noQuantityLink = Ui.link(this, "Ingrédients sans quantité");
         noQuantityLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1843,6 +1878,182 @@ public class EditActivity extends Screen {
         }
         Toast.makeText(this, changed == 0 ? "Aucun espace en trop" : "Titre et créateur nettoyés",
                 Toast.LENGTH_SHORT).show();
+    }
+
+    private void reuseTitle() {
+        final ArrayList<String> titles = new ArrayList<String>();
+        List<Recipe> all = Store.all(this);
+        for (int i = 0; i < all.size(); i++) {
+            Recipe other = all.get(i);
+            if (other.id.equals(recipe.id)) continue;
+            String value = other.title == null ? "" : other.title.trim();
+            if (value.length() == 0 || titles.contains(value)) continue;
+            titles.add(value);
+        }
+        if (titles.isEmpty()) {
+            Ui.message(this, "Aucun titre à réutiliser", "Aucune autre recette n'a de titre enregistré.");
+            return;
+        }
+        Collections.sort(titles, String.CASE_INSENSITIVE_ORDER);
+        final String[] items = titles.toArray(new String[titles.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("Réutiliser un titre")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        applyReusedTitle(titles.get(which));
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void applyReusedTitle(final String value) {
+        if (title.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Remplacer le titre ?")
+                    .setMessage("Le titre actuel sera remplacé par « " + value + " ».")
+                    .setPositiveButton("Remplacer", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            title.setText(value);
+                            Toast.makeText(EditActivity.this, "Titre repris", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
+        title.setText(value);
+        Toast.makeText(this, "Titre repris", Toast.LENGTH_SHORT).show();
+    }
+
+    private void capitalizeTitleField() {
+        if (title == null) return;
+        String before = title.getText().toString();
+        if (before.trim().length() == 0) {
+            Toast.makeText(this, "Titre vide", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String after = capitalizeFirst(before);
+        if (after.equals(before)) {
+            Toast.makeText(this, "Titre déjà corrigé", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        title.setText(after);
+        Toast.makeText(this, "Titre corrigé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void frenchDecimals() {
+        if (ingredients == null) return;
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = frenchDecimalsLine(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        Toast.makeText(this, changed == 0 ? "Décimales déjà à la française"
+                : changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private static String frenchDecimalsLine(String s) {
+        if (s == null) return null;
+        int i = 0;
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        if (i + 1 < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '•') && Character.isWhitespace(s.charAt(i + 1))) {
+            i += 2;
+            while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        }
+        int numStart = i;
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        if (i == numStart || i >= s.length() || s.charAt(i) != '.') return s;
+        int fracStart = i + 1;
+        int j = fracStart;
+        while (j < s.length() && s.charAt(j) >= '0' && s.charAt(j) <= '9') j++;
+        if (j == fracStart) return s;
+        return s.substring(0, i) + "," + s.substring(fracStart);
+    }
+
+    private void convertFractions() {
+        if (ingredients == null) return;
+        int changed = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = convertFractionLine(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        Toast.makeText(this, changed == 0 ? "Aucune fraction"
+                : changed + (changed > 1 ? " lignes modifiées" : " ligne modifiée"), Toast.LENGTH_SHORT).show();
+    }
+
+    private static String convertFractionLine(String s) {
+        if (s == null) return null;
+        int i = 0;
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        if (i + 1 < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '•') && Character.isWhitespace(s.charAt(i + 1))) {
+            i += 2;
+            while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        }
+        int aStart = i;
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        if (i == aStart || i >= s.length() || s.charAt(i) != '/') return s;
+        int bStart = i + 1;
+        int j = bStart;
+        while (j < s.length() && s.charAt(j) >= '0' && s.charAt(j) <= '9') j++;
+        if (j == bStart) return s;
+        try {
+            int num = Integer.parseInt(s.substring(aStart, i));
+            int den = Integer.parseInt(s.substring(bStart, j));
+            if (den == 0) return s;
+            double value = (double) num / den;
+            String out;
+            if (value == Math.floor(value) && !Double.isInfinite(value)) {
+                out = String.valueOf((long) value);
+            } else {
+                out = String.format(Locale.US, "%.2f", value);
+                while (out.endsWith("0")) out = out.substring(0, out.length() - 1);
+                if (out.endsWith(".")) out = out.substring(0, out.length() - 1);
+                out = out.replace('.', ',');
+            }
+            return s.substring(0, aStart) + out + s.substring(j);
+        } catch (Exception e) {
+            return s;
+        }
+    }
+
+    private void showLongIngredients() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            if (s.endsWith(":") || s.length() <= 100) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Ingrédient " + n + " (" + s.length() + " caractères) : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucun ingrédient très long", "Aucun ingrédient ne dépasse 100 caractères.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ingrédients très longs")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void cleanSpaces() {
