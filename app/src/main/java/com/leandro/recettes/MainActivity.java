@@ -838,17 +838,120 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private boolean hasDoneSteps(Recipe r) {
+        return !doneStepTexts(r).isEmpty();
+    }
+
+    private ArrayList<String> doneStepTexts(Recipe r) {
+        ArrayList<String> out = new ArrayList<String>();
         String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(r.id, "");
-        if (raw.length() == 0) return false;
+        if (raw.length() == 0) return out;
         try {
             JSONArray a = new JSONArray(raw);
             for (int i = 0; i < a.length(); i++) {
-                if (a.optString(i, "").length() > 0) return true;
+                String value = a.optString(i, "");
+                if (value.length() > 0) out.add(value);
             }
         } catch (Exception e) {
-            return false;
+            out.clear();
         }
-        return false;
+        return out;
+    }
+
+    private int countDoneSteps(Recipe r) {
+        ArrayList<String> done = doneStepTexts(r);
+        int count = 0;
+        for (int i = 0; i < r.steps.size(); i++) {
+            if (done.contains(r.steps.get(i))) count++;
+        }
+        return count;
+    }
+
+    private String doneStepsList(Recipe r) {
+        ArrayList<String> done = doneStepTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.steps.size(); i++) {
+            if (!done.contains(r.steps.get(i))) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(i + 1).append(". ").append(r.steps.get(i));
+        }
+        return text.toString();
+    }
+
+    private void resetDoneStepsFromGrid(final Recipe r) {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les étapes faites ?")
+                .setMessage("La progression de cette recette sera effacée.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        clearDoneSteps(r);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void markAllDoneFromGrid(Recipe r) {
+        JSONArray a = new JSONArray();
+        for (int i = 0; i < r.steps.size(); i++) a.put(r.steps.get(i));
+        getSharedPreferences("etapesfaites", MODE_PRIVATE).edit().putString(r.id, a.toString()).apply();
+        Toast.makeText(this, "Toutes les étapes sont faites", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copyDoneStepsFromGrid(Recipe r) {
+        String value = doneStepsList(r);
+        if (value.length() == 0) {
+            Toast.makeText(this, "Aucune étape faite", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Étapes faites copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareDoneStepsFromGrid(Recipe r) {
+        String value = doneStepsList(r);
+        if (value.length() == 0) {
+            Toast.makeText(this, "Aucune étape faite", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les étapes faites");
+    }
+
+    private void showDoneStepsCountFromGrid(Recipe r) {
+        int done = countDoneSteps(r);
+        int total = r.steps.size();
+        if (done == 0) {
+            Ui.message(this, "Étapes faites", "Aucune étape faite pour cette recette.");
+            return;
+        }
+        String message = done + (done > 1 ? " étapes faites" : " étape faite")
+                + " sur " + total + (total > 1 ? " étapes." : " étape.");
+        Ui.message(this, "Étapes faites", message);
+    }
+
+    private void clearCreatorFromGrid(final Recipe r) {
+        if (r.creator == null || r.creator.length() == 0) {
+            Toast.makeText(this, "Aucun créateur", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer le créateur ?")
+                .setMessage("Le créateur « @" + r.creator + " » sera retiré de la recette.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe current = Store.get(MainActivity.this, r.id);
+                        if (current != null) {
+                            current.creator = "";
+                            if (!Store.save(MainActivity.this, current)) {
+                                Ui.message(MainActivity.this, "Enregistrement impossible",
+                                        "La mémoire de la tablette est peut-être pleine.");
+                            }
+                        }
+                        Toast.makeText(MainActivity.this, "Créateur effacé", Toast.LENGTH_SHORT).show();
+                        reload();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void clearDoneSteps(Recipe r) {
@@ -1266,6 +1369,14 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         }
         if (hasDoneSteps(r)) choices.add("Réinitialiser les étapes faites");
         choices.add("Copier les étapes");
+        if (hasDoneSteps(r)) {
+            choices.add("Copier les étapes faites");
+            choices.add("Partager les étapes faites");
+            choices.add("Compter les étapes faites");
+        }
+        if (!r.steps.isEmpty() && countDoneSteps(r) < r.steps.size()) {
+            choices.add("Marquer toutes les étapes comme faites");
+        }
         choices.add("Copier la note");
         if (r.note != null && r.note.trim().length() > 0) {
             choices.add("Voir la note");
@@ -1279,6 +1390,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Copier la catégorie");
         choices.add("Changer la catégorie");
         choices.add("Changer le créateur");
+        if (r.creator != null && r.creator.length() > 0) choices.add("Effacer le créateur");
         choices.add("Copier la recette");
         choices.add("Copier le résumé");
         if (r.photo != null && r.photo.length() > 0) choices.add("Retirer la photo");
@@ -1325,9 +1437,17 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         } else if (choice.equals("Réinitialiser les coches")) {
                             resetChecked(r);
                         } else if (choice.equals("Réinitialiser les étapes faites")) {
-                            clearDoneSteps(r);
+                            resetDoneStepsFromGrid(r);
                         } else if (choice.equals("Copier les étapes")) {
                             copySteps(r);
+                        } else if (choice.equals("Copier les étapes faites")) {
+                            copyDoneStepsFromGrid(r);
+                        } else if (choice.equals("Partager les étapes faites")) {
+                            shareDoneStepsFromGrid(r);
+                        } else if (choice.equals("Compter les étapes faites")) {
+                            showDoneStepsCountFromGrid(r);
+                        } else if (choice.equals("Marquer toutes les étapes comme faites")) {
+                            markAllDoneFromGrid(r);
                         } else if (choice.equals("Copier la note")) {
                             copyNote(r);
                         } else if (choice.equals("Voir la note")) {
@@ -1356,6 +1476,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             chooseCategory(r);
                         } else if (choice.equals("Changer le créateur")) {
                             chooseCreator(r);
+                        } else if (choice.equals("Effacer le créateur")) {
+                            clearCreatorFromGrid(r);
                         } else if (choice.equals("Copier la recette")) {
                             copyFullRecipe(r);
                         } else if (choice.equals("Copier le résumé")) {
