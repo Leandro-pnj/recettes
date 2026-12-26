@@ -58,6 +58,8 @@ final class RecipeView extends LinearLayout {
     private TextView timerPause;
     private TextView timerMore;
     private TextView timerLess;
+    private TextView timerMoreFive;
+    private TextView timerLessFive;
     private TextView timerStop;
     private TextView timerAgain;
     private TextView clearChecked;
@@ -194,6 +196,24 @@ final class RecipeView extends LinearLayout {
                 removeOneMinute();
             }
         });
+        timerMoreFive = Ui.link(c, "+ 5 minutes");
+        timerMoreFive.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerMoreFive.setTextColor(Ui.GREY);
+        timerMoreFive.setVisibility(GONE);
+        timerMoreFive.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                addFiveMinutes();
+            }
+        });
+        timerLessFive = Ui.link(c, "- 5 minutes");
+        timerLessFive.setGravity(Gravity.CENTER_HORIZONTAL);
+        timerLessFive.setTextColor(Ui.GREY);
+        timerLessFive.setVisibility(GONE);
+        timerLessFive.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                removeFiveMinutes();
+            }
+        });
         timerStop = Ui.link(c, "Arrêter");
         timerStop.setGravity(Gravity.CENTER_HORIZONTAL);
         timerStop.setTextColor(Ui.GREY);
@@ -243,6 +263,10 @@ final class RecipeView extends LinearLayout {
         timerTools.addView(timerMore, Ui.weight(c, 0));
         timerTools.addView(timerStop, Ui.weight(c, 0));
         steps.addView(timerTools, Ui.lp(c, Ui.MATCH, Ui.WRAP, 2));
+        LinearLayout timerToolsFive = Ui.row(c);
+        timerToolsFive.addView(timerLessFive, Ui.weight(c, 0));
+        timerToolsFive.addView(timerMoreFive, Ui.weight(c, 0));
+        steps.addView(timerToolsFive, Ui.lp(c, Ui.MATCH, Ui.WRAP, 2));
         steps.addView(holder, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         steps.addView(navigation, Ui.lp(c, Ui.MATCH, Ui.WRAP, 8));
 
@@ -442,6 +466,13 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(copy, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        TextView shareSummaryLink = Ui.link(getContext(), "Partager le résumé");
+        shareSummaryLink.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                shareSummary();
+            }
+        });
+        content.addView(shareSummaryLink, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         if (recipe.creator != null && recipe.creator.length() > 0) {
             TextView copyCreator = Ui.link(getContext(), "Copier le créateur");
             copyCreator.setOnClickListener(new OnClickListener() {
@@ -666,6 +697,25 @@ final class RecipeView extends LinearLayout {
         Toast.makeText(getContext(), "Recette copiée", Toast.LENGTH_SHORT).show();
     }
 
+    private String summaryCounts() {
+        int ingredients = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) ingredients++;
+        }
+        return ingredients + (ingredients > 1 ? " ingrédients" : " ingrédient")
+                + "  ·  " + recipe.steps.size() + (recipe.steps.size() > 1 ? " étapes" : " étape");
+    }
+
+    private void shareSummary() {
+        StringBuilder text = new StringBuilder();
+        text.append(recipe.title).append("\n").append(summaryCounts());
+        int total = recipe.prepMinutes + recipe.cookMinutes;
+        if (total > 0) text.append("  ·  ").append(total).append(" min");
+        if (recipe.category != null && recipe.category.length() > 0) text.append("  ·  ").append(recipe.category);
+        if (recipe.creator != null && recipe.creator.length() > 0) text.append("  ·  @").append(recipe.creator);
+        shareText(text.toString(), "Partager le résumé");
+    }
+
     private void addNote(LinearLayout content) {
         if (recipe.note.length() == 0) return;
         content.addView(heading("Note"));
@@ -878,6 +928,8 @@ final class RecipeView extends LinearLayout {
         }
         if (timerMore != null) timerMore.setVisibility(VISIBLE);
         if (timerLess != null) timerLess.setVisibility(VISIBLE);
+        if (timerMoreFive != null) timerMoreFive.setVisibility(VISIBLE);
+        if (timerLessFive != null) timerLessFive.setVisibility(VISIBLE);
         if (timerStop != null) timerStop.setVisibility(VISIBLE);
         startCountdown();
     }
@@ -914,6 +966,8 @@ final class RecipeView extends LinearLayout {
                 if (timerPause != null) timerPause.setVisibility(GONE);
                 if (timerMore != null) timerMore.setVisibility(GONE);
                 if (timerLess != null) timerLess.setVisibility(GONE);
+                if (timerMoreFive != null) timerMoreFive.setVisibility(GONE);
+                if (timerLessFive != null) timerLessFive.setVisibility(GONE);
                 if (timerStop != null) timerStop.setVisibility(GONE);
                 if (getWindowToken() == null || getWindowVisibility() != View.VISIBLE) return;
                 if (!showAll && page == forPage) timerLabel.setText("C'est prêt !");
@@ -984,6 +1038,44 @@ final class RecipeView extends LinearLayout {
         }
     }
 
+    private void addFiveMinutes() {
+        if (timerPage != page || timerRemaining <= 0) return;
+        timerRemaining += 5 * 60L * 1000L;
+        if (!timerPaused) {
+            if (timer != null) {
+                timer.cancel();
+                timer = null;
+            }
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+            startCountdown();
+        } else {
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+        }
+    }
+
+    private void removeFiveMinutes() {
+        if (timerPage != page || timerRemaining <= 0) return;
+        timerRemaining -= 5 * 60L * 1000L;
+        if (timerRemaining <= 0) {
+            cancelTimer();
+            return;
+        }
+        if (!timerPaused) {
+            if (timer != null) {
+                timer.cancel();
+                timer = null;
+            }
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+            startCountdown();
+        } else {
+            timerText = timerLabelText(timerRemaining);
+            timerLabel.setText(timerText);
+        }
+    }
+
     private void cancelTimer() {
         if (timer != null) {
             timer.cancel();
@@ -997,6 +1089,8 @@ final class RecipeView extends LinearLayout {
         if (timerPause != null) timerPause.setVisibility(GONE);
         if (timerMore != null) timerMore.setVisibility(GONE);
         if (timerLess != null) timerLess.setVisibility(GONE);
+        if (timerMoreFive != null) timerMoreFive.setVisibility(GONE);
+        if (timerLessFive != null) timerLessFive.setVisibility(GONE);
         if (timerStop != null) timerStop.setVisibility(GONE);
     }
 
@@ -1053,6 +1147,12 @@ final class RecipeView extends LinearLayout {
         readingPrefs().edit().putInt(recipe.id, value).apply();
     }
 
+    private static String remainingSuffix(int page, int total) {
+        int rest = total - page;
+        if (rest <= 0) return " · dernière";
+        return " · " + rest + (rest > 1 ? " restantes" : " restante");
+    }
+
     private void go(int delta) {
         int wanted = Math.max(0, Math.min(recipe.steps.size(), page + delta));
         if (wanted == page) return;
@@ -1092,6 +1192,12 @@ final class RecipeView extends LinearLayout {
             if (timerLess != null) {
                 timerLess.setVisibility(active ? VISIBLE : GONE);
             }
+            if (timerMoreFive != null) {
+                timerMoreFive.setVisibility(active ? VISIBLE : GONE);
+            }
+            if (timerLessFive != null) {
+                timerLessFive.setVisibility(active ? VISIBLE : GONE);
+            }
             if (timerStop != null) {
                 timerStop.setVisibility(active ? VISIBLE : GONE);
             }
@@ -1107,6 +1213,8 @@ final class RecipeView extends LinearLayout {
             if (timerPause != null) timerPause.setVisibility(GONE);
             if (timerMore != null) timerMore.setVisibility(GONE);
             if (timerLess != null) timerLess.setVisibility(GONE);
+            if (timerMoreFive != null) timerMoreFive.setVisibility(GONE);
+            if (timerLessFive != null) timerLessFive.setVisibility(GONE);
             if (timerStop != null) timerStop.setVisibility(GONE);
         }
 
@@ -1207,6 +1315,15 @@ final class RecipeView extends LinearLayout {
                     TextView preview = Ui.text(c, "Ensuite : " + nextStep, sp(18), Ui.GREY);
                     preview.setGravity(Gravity.CENTER);
                     content.addView(preview, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+                }
+                if (recipe.link.length() > 0) {
+                    TextView openVideo = Ui.link(c, "Ouvrir la vidéo");
+                    openVideo.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            listener.onVideo(recipe.link);
+                        }
+                    });
+                    content.addView(openVideo);
                 }
                 final String shared = withVideo(recipe.title + "\nÉtape " + page + "/" + total + "\n" + step);
                 TextView share = Ui.link(c, "Partager cette étape");
@@ -1428,7 +1545,7 @@ final class RecipeView extends LinearLayout {
             }
             previous.setEnabled(page > 0);
             previous.setAlpha(page > 0 ? 1f : 0.35f);
-            stepPosition.setText(page > 0 ? "Étape " + page + "/" + total : "");
+            stepPosition.setText(page > 0 ? "Étape " + page + "/" + total + remainingSuffix(page, total) : "");
             next.setText(page >= total ? "Terminer" : "Suivant");
         }
         scroll.addView(content, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
