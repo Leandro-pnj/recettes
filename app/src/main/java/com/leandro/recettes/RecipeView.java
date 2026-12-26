@@ -81,6 +81,8 @@ final class RecipeView extends LinearLayout {
     private TextView clearChecked;
     private TextView checkAll;
     private TextView hideChecked;
+    private TextView invertChecked;
+    private TextView countCheckedLink;
     private TextView photoToggle;
     private boolean hideCheckedOn;
     private boolean photoHidden;
@@ -1857,6 +1859,25 @@ final class RecipeView extends LinearLayout {
                     content.addView(markAllDone);
                 }
             }
+            if (!recipe.steps.isEmpty()) {
+                TextView countDoneAll = Ui.link(c, "Compter les étapes faites");
+                countDoneAll.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        int totalSteps = recipe.steps.size();
+                        int doneCount = 0;
+                        for (int i = 0; i < totalSteps; i++) {
+                            if (doneSteps.contains(i)) doneCount++;
+                        }
+                        int rest = totalSteps - doneCount;
+                        String message = doneCount + (doneCount > 1 ? " étapes faites" : " étape faite")
+                                + " sur " + totalSteps + (totalSteps > 1 ? " étapes" : " étape");
+                        if (rest > 0) message += ", " + rest + (rest > 1 ? " restantes." : " restante.");
+                        else message += ", toutes les étapes sont faites.";
+                        Ui.message(c, "Étapes faites", message);
+                    }
+                });
+                content.addView(countDoneAll);
+            }
             TextView top = Ui.link(c, "Revenir en haut");
             top.setOnClickListener(new OnClickListener() {
                 public void onClick(View v) {
@@ -1925,6 +1946,53 @@ final class RecipeView extends LinearLayout {
                         }
                     });
                     content.addView(resetDone);
+                }
+                boolean hasNextTodo = false;
+                for (int i = page; i < total; i++) {
+                    if (!doneSteps.contains(i)) {
+                        hasNextTodo = true;
+                        break;
+                    }
+                }
+                if (hasNextTodo) {
+                    TextView nextTodo = Ui.link(c, "Étape suivante à faire");
+                    nextTodo.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            int target = -1;
+                            for (int i = page; i < total; i++) {
+                                if (!doneSteps.contains(i)) {
+                                    target = i + 1;
+                                    break;
+                                }
+                            }
+                            if (target < 0) {
+                                Toast.makeText(c, "Aucune étape restante à faire", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            cancelTimer();
+                            stopSpeaking();
+                            page = target;
+                            savePage(page);
+                            render();
+                        }
+                    });
+                    content.addView(nextTodo);
+                }
+                for (int i = 0; i < total; i++) {
+                    if (doneSteps.contains(i)) continue;
+                    final int firstUndone = i + 1;
+                    TextView firstTodo = Ui.link(c, "Première étape non faite");
+                    firstTodo.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            cancelTimer();
+                            stopSpeaking();
+                            page = firstUndone;
+                            savePage(page);
+                            render();
+                        }
+                    });
+                    content.addView(firstTodo);
+                    break;
                 }
                 if (page > 1) {
                     String prevStep = recipe.steps.get(page - 2);
@@ -2307,6 +2375,44 @@ final class RecipeView extends LinearLayout {
             }
         });
         content.addView(hideChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        invertChecked = Ui.link(c, "Inverser les coches");
+        invertChecked.setTextColor(Ui.GREY);
+        invertChecked.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                for (int i = 0; i < recipe.ingredients.size(); i++) {
+                    if (recipe.ingredients.get(i).endsWith(":")) continue;
+                    if (checked.contains(i)) checked.remove(i);
+                    else checked.add(i);
+                }
+                saveChecked();
+                render();
+            }
+        });
+        content.addView(invertChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        countCheckedLink = Ui.link(c, "Compter les ingrédients cochés");
+        countCheckedLink.setTextColor(Ui.GREY);
+        countCheckedLink.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                int total = 0;
+                int done = 0;
+                for (int i = 0; i < recipe.ingredients.size(); i++) {
+                    if (recipe.ingredients.get(i).endsWith(":")) continue;
+                    total++;
+                    if (checked.contains(i)) done++;
+                }
+                if (total == 0) {
+                    Ui.message(c, "Ingrédients cochés", "Cette recette n'a aucun ingrédient.");
+                    return;
+                }
+                int left = total - done;
+                String message = done + (done > 1 ? " ingrédients cochés" : " ingrédient coché")
+                        + " sur " + total;
+                if (left > 0) message += ", " + left + (left > 1 ? " restants." : " restant.");
+                else message += ", tous les ingrédients sont cochés.";
+                Ui.message(c, "Ingrédients cochés", message);
+            }
+        });
+        content.addView(countCheckedLink, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         remainingLabel = Ui.text(c, "", 16, Ui.GREY);
         content.addView(remainingLabel, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         updateCheckedLinks();
@@ -2397,6 +2503,12 @@ final class RecipeView extends LinearLayout {
         if (hideChecked != null) {
             hideChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
             hideChecked.setText(hideCheckedOn ? "Afficher les cochés" : "Masquer les cochés");
+        }
+        if (invertChecked != null) {
+            invertChecked.setVisibility(hasCheckableIngredient() ? VISIBLE : GONE);
+        }
+        if (countCheckedLink != null) {
+            countCheckedLink.setVisibility(hasCheckableIngredient() ? VISIBLE : GONE);
         }
     }
 
