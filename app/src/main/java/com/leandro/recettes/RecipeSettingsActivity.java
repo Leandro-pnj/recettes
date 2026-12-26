@@ -56,6 +56,28 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(creatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyCreatorLink = Ui.link(this, "Copier le créateur");
+        copyCreatorLink.setTextColor(Ui.GREY);
+        copyCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = recipe.creator == null ? "" : recipe.creator.trim();
+                if (name.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun créateur", "Cette recette n'a pas de créateur.");
+                    return;
+                }
+                Ui.copy(RecipeSettingsActivity.this, "@" + name);
+                Ui.message(RecipeSettingsActivity.this, "Créateur copié", "Le créateur est dans le presse-papiers.");
+            }
+        });
+        content.addView(copyCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView clearCreatorLink = Ui.link(this, "Effacer le créateur");
+        clearCreatorLink.setTextColor(Ui.GREY);
+        clearCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearCreator(creatorLink);
+            }
+        });
+        content.addView(clearCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         final TextView categoryLink = Ui.link(this, "Catégorie : "
                 + (recipe.category != null && recipe.category.length() > 0 ? recipe.category : "Aucune"));
         categoryLink.setTextColor(Ui.GREY);
@@ -160,21 +182,47 @@ public class RecipeSettingsActivity extends Screen {
         final TextView noteTitle = Ui.text(this, "Note", 17, Ui.INK);
         final TextView noteView = Ui.text(this, recipe.note == null ? "" : recipe.note, 17, Ui.GREY);
         final TextView noteWords = Ui.text(this, wordCountText(recipe.note), 15, Ui.GREY);
-        boolean hasNote = recipe.note != null && recipe.note.length() > 0;
-        noteTitle.setVisibility(hasNote ? View.VISIBLE : View.GONE);
-        noteView.setVisibility(hasNote ? View.VISIBLE : View.GONE);
-        noteWords.setVisibility(hasNote ? View.VISIBLE : View.GONE);
         content.addView(noteTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 16));
         content.addView(noteView, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        final TextView copyNoteLink = Ui.link(this, "Copier la note");
+        copyNoteLink.setTextColor(Ui.GREY);
+        copyNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = recipe.note == null ? "" : recipe.note.trim();
+                if (value.length() == 0) return;
+                Ui.copy(RecipeSettingsActivity.this, value);
+                Ui.message(RecipeSettingsActivity.this, "Note copiée", "La note est dans le presse-papiers.");
+            }
+        });
+        content.addView(copyNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        final TextView shareNoteLink = Ui.link(this, "Partager la note");
+        shareNoteLink.setTextColor(Ui.GREY);
+        shareNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = recipe.note == null ? "" : recipe.note.trim();
+                if (value.length() == 0) return;
+                shareText(recipe.title + "\n\n" + value, "Partager la note");
+            }
+        });
+        content.addView(shareNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        final TextView eraseNoteLink = Ui.link(this, "Effacer la note");
+        eraseNoteLink.setTextColor(Ui.GREY);
+        eraseNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmEraseNote(noteTitle, noteView, noteWords, copyNoteLink, shareNoteLink, eraseNoteLink);
+            }
+        });
+        content.addView(eraseNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView editNote = Ui.link(this, "Modifier la note");
         editNote.setTextColor(Ui.GREY);
         editNote.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                changeNote(noteTitle, noteView, noteWords);
+                changeNote(noteTitle, noteView, noteWords, copyNoteLink, shareNoteLink, eraseNoteLink);
             }
         });
         content.addView(editNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        updateNoteViews(recipe.note, noteTitle, noteView, noteWords, copyNoteLink, shareNoteLink, eraseNoteLink);
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
         link = Ui.field(this, "https://vm.tiktok.com/...", false);
@@ -463,7 +511,8 @@ public class RecipeSettingsActivity extends Screen {
         });
     }
 
-    private void changeNote(final TextView noteTitle, final TextView noteView, final TextView noteWords) {
+    private void changeNote(final TextView noteTitle, final TextView noteView, final TextView noteWords,
+                            final TextView copyNote, final TextView shareNote, final TextView eraseNote) {
         final EditText field = Ui.field(this, "Note (facultatif)", true);
         field.setText(recipe.note == null ? "" : recipe.note);
         final AlertDialog dialog = new AlertDialog.Builder(this)
@@ -484,13 +533,81 @@ public class RecipeSettingsActivity extends Screen {
                 recipe.note = text;
                 noteView.setText(text);
                 noteWords.setText(wordCountText(text));
-                int visibility = text.length() > 0 ? View.VISIBLE : View.GONE;
-                noteTitle.setVisibility(visibility);
-                noteView.setVisibility(visibility);
-                noteWords.setVisibility(visibility);
+                updateNoteViews(text, noteTitle, noteView, noteWords, copyNote, shareNote, eraseNote);
                 dialog.dismiss();
             }
         });
+    }
+
+    private static void updateNoteViews(String note, TextView title, TextView view, TextView words,
+                                        TextView copy, TextView share, TextView erase) {
+        boolean has = note != null && note.length() > 0;
+        int visibility = has ? View.VISIBLE : View.GONE;
+        title.setVisibility(visibility);
+        view.setVisibility(visibility);
+        words.setVisibility(visibility);
+        copy.setVisibility(visibility);
+        share.setVisibility(visibility);
+        erase.setVisibility(visibility);
+    }
+
+    private void confirmEraseNote(final TextView noteTitle, final TextView noteView, final TextView noteWords,
+                                  final TextView copyNote, final TextView shareNote, final TextView eraseNote) {
+        if (recipe.note == null || recipe.note.trim().length() == 0) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer la note ?")
+                .setMessage("Le texte de la note sera effacé.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                        if (current != null) {
+                            current.note = "";
+                            Store.save(RecipeSettingsActivity.this, current);
+                        }
+                        recipe.note = "";
+                        noteView.setText("");
+                        noteWords.setText(wordCountText(""));
+                        updateNoteViews("", noteTitle, noteView, noteWords, copyNote, shareNote, eraseNote);
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmClearCreator(final TextView creatorLink) {
+        String name = recipe.creator == null ? "" : recipe.creator.trim();
+        if (name.length() == 0) {
+            Ui.message(this, "Aucun créateur", "Cette recette n'a pas de créateur.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Effacer le créateur ?")
+                .setMessage("Le créateur « " + name + " » sera effacé de la recette.")
+                .setPositiveButton("Effacer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe current = Store.get(RecipeSettingsActivity.this, recipe.id);
+                        if (current != null) {
+                            current.creator = "";
+                            Store.save(RecipeSettingsActivity.this, current);
+                        }
+                        recipe.creator = "";
+                        creatorLink.setText("Créateur : Aucun");
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void shareText(String text, String chooser) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(Intent.createChooser(send, chooser));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
     }
 
     private static String wordCountText(String s) {
