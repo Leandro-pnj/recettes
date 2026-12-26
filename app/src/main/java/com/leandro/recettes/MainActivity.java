@@ -34,6 +34,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -174,7 +176,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 8;
+                sortMode = (sortMode + 1) % 9;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -368,6 +370,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 5) return "Tri : rapides";
         if (sortMode == 6) return "Tri : créateur";
         if (sortMode == 7) return "Tri : plus longues";
+        if (sortMode == 8) return "Tri : ingrédients";
         return "Tri : récentes";
     }
 
@@ -639,6 +642,57 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         return r.prepMinutes + r.cookMinutes;
     }
 
+    private static int ingredientCount(Recipe r) {
+        int count = 0;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            if (!r.ingredients.get(i).endsWith(":")) count++;
+        }
+        return count;
+    }
+
+    private SharedPreferences checkedPrefs() {
+        return getSharedPreferences("coches", MODE_PRIVATE);
+    }
+
+    private ArrayList<String> checkedTexts(Recipe r) {
+        ArrayList<String> out = new ArrayList<String>();
+        String raw = checkedPrefs().getString(r.id, "");
+        if (raw.length() == 0) return out;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                String value = a.optString(i, "");
+                if (value.length() > 0) out.add(value);
+            }
+        } catch (Exception e) {
+            out.clear();
+        }
+        return out;
+    }
+
+    private void resetChecked(Recipe r) {
+        checkedPrefs().edit().remove(r.id).apply();
+        Toast.makeText(this, "Coches effacées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copyRemainingIngredients(Recipe r) {
+        ArrayList<String> checkedList = checkedTexts(r);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            if (checkedList.contains(s)) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Toast.makeText(this, "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Ingrédients restants copiés", Toast.LENGTH_SHORT).show();
+    }
+
     private void openDaily() {
         if (animating || detail != null) return;
         if (shown.isEmpty()) {
@@ -729,6 +783,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             if (withPhoto > 0) label += "  ·  " + withPhoto + " avec photo";
             if (withNote > 0) label += "  ·  " + withNote + " avec note";
             if (withCreator > 0) label += "  ·  " + withCreator + " avec créateur";
+            int hidden = recipes.size() - count;
+            if (hidden > 0) label += "  ·  " + hidden + (hidden > 1 ? " masquées" : " masquée");
             countLabel.setText(label);
         }
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
@@ -830,6 +886,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     if (ta == 0 && tb > 0) return 1;
                     if (tb == 0 && ta > 0) return -1;
                     if (ta != tb) return ta > tb ? -1 : 1;
+                } else if (mode == 8) {
+                    int ia = ingredientCount(a);
+                    int ib = ingredientCount(b);
+                    if (ia != ib) return ia > ib ? -1 : 1;
+                    int c = plain(a.title).compareTo(plain(b.title));
+                    if (c != 0) return c;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -978,11 +1040,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Tout voir");
         choices.add("Ingrédients");
         choices.add("Étapes");
+        if (r.link != null && r.link.length() > 0) choices.add("Ouvrir la vidéo");
         choices.add("Partager");
         choices.add("Partager les ingrédients");
         choices.add("Partager les étapes");
         choices.add("Partager le résumé");
         choices.add("Copier les ingrédients");
+        if (!checkedTexts(r).isEmpty()) {
+            choices.add("Copier les ingrédients restants");
+            choices.add("Réinitialiser les coches");
+        }
         choices.add("Copier les étapes");
         choices.add("Copier la note");
         choices.add("Copier le titre");
@@ -1011,6 +1078,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             openIngredients(r);
                         } else if (choice.equals("Étapes")) {
                             openSteps(r);
+                        } else if (choice.equals("Ouvrir la vidéo")) {
+                            rememberOpened(r);
+                            TikTok.open(MainActivity.this, r.link);
                         } else if (choice.equals("Partager")) {
                             shareRecipe(r);
                         } else if (choice.equals("Partager les ingrédients")) {
@@ -1021,6 +1091,10 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             shareSummary(r);
                         } else if (choice.equals("Copier les ingrédients")) {
                             copyIngredients(r);
+                        } else if (choice.equals("Copier les ingrédients restants")) {
+                            copyRemainingIngredients(r);
+                        } else if (choice.equals("Réinitialiser les coches")) {
+                            resetChecked(r);
                         } else if (choice.equals("Copier les étapes")) {
                             copySteps(r);
                         } else if (choice.equals("Copier la note")) {
@@ -1507,7 +1581,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             tile.title.setText(r.favorite ? "\u2605 " + r.title : r.title);
             tile.summary.setText(recipeSummary(r)
                     + (totalTime(r) > 0 ? "  ·  " + totalTime(r) + " min" : "")
-                    + (r.category != null && r.category.length() > 0 ? "  ·  " + r.category : ""));
+                    + (r.category != null && r.category.length() > 0 ? "  ·  " + r.category : "")
+                    + (creatorOf(r).length() > 0 ? "  ·  @" + creatorOf(r) : ""));
             tile.photo.set(Images.cachedThumb(r));
             tile.photo.setTag(r);
             if (tile.photo.bitmap == null) {
