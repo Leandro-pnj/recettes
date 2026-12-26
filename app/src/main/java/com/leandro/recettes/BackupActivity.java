@@ -199,12 +199,21 @@ public class BackupActivity extends Screen {
         long total = 0;
         for (int i = 0; i < files.size(); i++) total += files.get(i).length();
         long newest = files.get(0).lastModified();
+        long limit = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L;
+        int oldCount = 0;
+        for (int i = 0; i < files.size(); i++) {
+            if (files.get(i).lastModified() < limit) oldCount++;
+        }
         SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
         StringBuilder text = new StringBuilder();
         text.append(files.size()).append(files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
                 .append("  ·  ").append(size(total)).append(" au total");
+        if (oldCount > 0) {
+            text.append("  ·  dont ").append(oldCount).append(" de plus de 30 jours");
+        }
         text.append("\nDernière : ").append(format.format(new Date(newest)))
-                .append("  ·  ").append(files.get(0).getName());
+                .append("  ·  ").append(files.get(0).getName())
+                .append(" (").append(size(files.get(0).length())).append(")");
         long days = (System.currentTimeMillis() - newest) / (24L * 60L * 60L * 1000L);
         if (days > 7) {
             text.append("\nDernière sauvegarde il y a ").append(days).append(" jours : pensez à exporter à nouveau.");
@@ -339,8 +348,17 @@ public class BackupActivity extends Screen {
     private static class BackupInfo {
         int recipes;
         int photos;
+        int favorites;
         List<String> titles = new ArrayList<String>();
         List<String> ids = new ArrayList<String>();
+    }
+
+    private static String backupSummary(BackupInfo info) {
+        String text = info.recipes + " recette(s) et " + info.photos + " photo(s) trouvée(s)";
+        if (info.favorites > 0) {
+            text += " dont " + info.favorites + (info.favorites > 1 ? " favorites" : " favorite");
+        }
+        return text;
     }
 
     private static String titlesText(List<String> titles) {
@@ -384,6 +402,7 @@ public class BackupActivity extends Screen {
         for (Recipe r : list) {
             info.titles.add(r.title);
             info.ids.add(r.id);
+            if (r.favorite) info.favorites++;
         }
         return info;
     }
@@ -398,7 +417,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Sauvegarde vérifiée")
-                .setMessage(info.recipes + " recette(s) et " + info.photos + " photo(s) trouvée(s)."
+                .setMessage(backupSummary(info) + "."
                         + titlesText(info.titles) + "\n\n"
                         + "« Fusionner » garde vos recettes actuelles et ajoute celles du fichier. "
                         + "« Remplacer tout » remplace toute votre liste ; une sauvegarde de sécurité sera créée avant.")
@@ -436,8 +455,8 @@ public class BackupActivity extends Screen {
     private void verifyOnly(File file) {
         try {
             BackupInfo info = readBackup(file);
-            Ui.message(this, "Sauvegarde lisible", info.recipes + " recette(s) et " + info.photos
-                    + " photo(s) trouvée(s).\n\n" + file.getName() + titlesText(info.titles));
+            Ui.message(this, "Sauvegarde lisible", backupSummary(info)
+                    + ".\n\n" + file.getName() + titlesText(info.titles));
         } catch (Exception e) {
             Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
         }
@@ -510,18 +529,21 @@ public class BackupActivity extends Screen {
         int ok = 0;
         int bad = 0;
         int total = 0;
+        int totalPhotos = 0;
         for (int i = 0; i < files.size(); i++) {
             try {
                 BackupInfo info = readBackup(files.get(i));
                 ok++;
                 total += info.recipes;
+                totalPhotos += info.photos;
             } catch (Exception e) {
                 bad++;
             }
         }
         String message = ok + (ok > 1 ? " sauvegardes lisibles" : " sauvegarde lisible")
                 + (bad > 0 ? ", " + bad + (bad > 1 ? " illisibles" : " illisible") : "")
-                + ".\n\n" + total + " recette(s) trouvée(s) au total.";
+                + ".\n\n" + total + " recette(s) trouvée(s) au total."
+                + "\n" + totalPhotos + " photo(s) trouvée(s) au total.";
         Ui.message(this, "Vérification terminée", message);
     }
 
@@ -888,6 +910,27 @@ public class BackupActivity extends Screen {
                 Recipe r = all.get(i);
                 if (i > 0) text.append("\n\n------------------------------\n\n");
                 text.append(r.title).append("\n\n");
+                StringBuilder details = new StringBuilder();
+                if (r.creator != null && r.creator.length() > 0) {
+                    details.append("Recette de @").append(r.creator);
+                }
+                if (r.servings > 0) {
+                    if (details.length() > 0) details.append("  ·  ");
+                    details.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+                }
+                if (r.prepMinutes > 0) {
+                    if (details.length() > 0) details.append("  ·  ");
+                    details.append("Préparation : ").append(r.prepMinutes).append(" min");
+                }
+                if (r.cookMinutes > 0) {
+                    if (details.length() > 0) details.append("  ·  ");
+                    details.append("Cuisson : ").append(r.cookMinutes).append(" min");
+                }
+                if (r.category != null && r.category.length() > 0) {
+                    if (details.length() > 0) details.append("  ·  ");
+                    details.append("Catégorie : ").append(r.category);
+                }
+                if (details.length() > 0) text.append(details).append("\n\n");
                 if (!r.ingredients.isEmpty()) {
                     text.append("Ingrédients :\n");
                     for (int j = 0; j < r.ingredients.size(); j++) {

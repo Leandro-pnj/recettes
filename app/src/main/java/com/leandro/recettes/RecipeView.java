@@ -965,7 +965,7 @@ final class RecipeView extends LinearLayout {
     private void render() {
         Context c = getContext();
         holder.removeAllViews();
-        ScrollView scroll = new ScrollView(c);
+        final ScrollView scroll = new ScrollView(c);
         scroll.setFillViewport(true);
         LinearLayout content = Ui.column(c);
         content.setPadding(Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
