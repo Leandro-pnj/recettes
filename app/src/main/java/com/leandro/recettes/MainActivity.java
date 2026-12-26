@@ -718,14 +718,17 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (countLabel != null) {
             int withPhoto = 0;
             int withNote = 0;
+            int withCreator = 0;
             for (int i = 0; i < shown.size(); i++) {
                 Recipe r = shown.get(i);
                 if (r.photo != null && r.photo.length() > 0) withPhoto++;
                 if (r.note != null && r.note.trim().length() > 0) withNote++;
+                if (creatorOf(r).length() > 0) withCreator++;
             }
             String label = count + (count > 1 ? " recettes" : " recette");
             if (withPhoto > 0) label += "  ·  " + withPhoto + " avec photo";
             if (withNote > 0) label += "  ·  " + withNote + " avec note";
+            if (withCreator > 0) label += "  ·  " + withCreator + " avec créateur";
             countLabel.setText(label);
         }
         if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
@@ -976,11 +979,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Ingrédients");
         choices.add("Étapes");
         choices.add("Partager");
+        choices.add("Partager les ingrédients");
+        choices.add("Partager les étapes");
+        choices.add("Partager le résumé");
         choices.add("Copier les ingrédients");
         choices.add("Copier les étapes");
         choices.add("Copier la note");
         choices.add("Copier le titre");
         choices.add("Copier le créateur");
+        choices.add("Copier le lien de la vidéo");
         choices.add("Changer la catégorie");
         choices.add("Changer le créateur");
         choices.add("Copier la recette");
@@ -1006,6 +1013,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             openSteps(r);
                         } else if (choice.equals("Partager")) {
                             shareRecipe(r);
+                        } else if (choice.equals("Partager les ingrédients")) {
+                            shareIngredients(r);
+                        } else if (choice.equals("Partager les étapes")) {
+                            shareSteps(r);
+                        } else if (choice.equals("Partager le résumé")) {
+                            shareSummary(r);
                         } else if (choice.equals("Copier les ingrédients")) {
                             copyIngredients(r);
                         } else if (choice.equals("Copier les étapes")) {
@@ -1017,6 +1030,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
                         } else if (choice.equals("Copier le créateur")) {
                             copyCreator(r);
+                        } else if (choice.equals("Copier le lien de la vidéo")) {
+                            copyVideoLink(r);
                         } else if (choice.equals("Changer la catégorie")) {
                             chooseCategory(r);
                         } else if (choice.equals("Changer le créateur")) {
@@ -1041,6 +1056,64 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     }
                 })
                 .show();
+    }
+
+    private void shareText(String text, String chooser) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "Recette");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(Intent.createChooser(send, chooser));
+        } catch (ActivityNotFoundException e) {
+            Ui.message(this, "Partage impossible", "Aucune application ne peut partager ce texte.");
+        }
+    }
+
+    private void shareIngredients(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            String s = r.ingredients.get(i);
+            if (s.endsWith(":")) text.append(s).append("\n");
+            else text.append("- ").append(s).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les ingrédients");
+    }
+
+    private void shareSteps(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < r.steps.size(); i++) {
+            text.append(i + 1).append(". ").append(r.steps.get(i)).append("\n");
+        }
+        String value = text.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        shareText(r.title + "\n\n" + value, "Partager les étapes");
+    }
+
+    private void copyVideoLink(Recipe r) {
+        if (r.link == null || r.link.length() == 0) {
+            Ui.message(this, "Aucun lien", "Cette recette n'a pas de lien de vidéo.");
+            return;
+        }
+        Ui.copy(this, r.link);
+        Toast.makeText(this, "Lien copié", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareSummary(Recipe r) {
+        StringBuilder text = new StringBuilder();
+        text.append(r.title).append("\n").append(recipeSummary(r));
+        if (totalTime(r) > 0) text.append("  ·  ").append(totalTime(r)).append(" min");
+        if (r.category != null && r.category.length() > 0) text.append("  ·  ").append(r.category);
+        if (r.creator != null && r.creator.length() > 0) text.append("  ·  @").append(r.creator);
+        shareText(text.toString(), "Partager le résumé");
     }
 
     private void openSteps(final Recipe r) {
