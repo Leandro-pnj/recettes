@@ -174,7 +174,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         sortLabel = Ui.link(this, sortText());
         sortLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sortMode = (sortMode + 1) % 7;
+                sortMode = (sortMode + 1) % 8;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("tri", sortMode).apply();
                 sortLabel.setText(sortText());
                 applyFilter();
@@ -367,6 +367,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (sortMode == 4) return "Tri : modifiées";
         if (sortMode == 5) return "Tri : rapides";
         if (sortMode == 6) return "Tri : créateur";
+        if (sortMode == 7) return "Tri : plus longues";
         return "Tri : récentes";
     }
 
@@ -820,6 +821,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     if (c != 0) return c;
                     c = plain(a.title).compareTo(plain(b.title));
                     if (c != 0) return c;
+                } else if (mode == 7) {
+                    int ta = totalTime(a);
+                    int tb = totalTime(b);
+                    if (ta == 0 && tb > 0) return 1;
+                    if (tb == 0 && ta > 0) return -1;
+                    if (ta != tb) return ta > tb ? -1 : 1;
                 }
                 if (a.created == b.created) return 0;
                 return a.created > b.created ? -1 : 1;
@@ -962,41 +969,70 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private void menu(final Recipe r) {
-        String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Tout voir", "Ingrédients", "Partager", "Copier les ingrédients", "Copier les étapes", "Copier le titre", "Changer la catégorie", "Changer le créateur", "Copier la recette", "Copier le résumé", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        final String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
+        final ArrayList<String> choices = new ArrayList<String>();
+        choices.add(favorite);
+        choices.add("Tout voir");
+        choices.add("Ingrédients");
+        choices.add("Étapes");
+        choices.add("Partager");
+        choices.add("Copier les ingrédients");
+        choices.add("Copier les étapes");
+        choices.add("Copier la note");
+        choices.add("Copier le titre");
+        choices.add("Copier le créateur");
+        choices.add("Changer la catégorie");
+        choices.add("Changer le créateur");
+        choices.add("Copier la recette");
+        choices.add("Copier le résumé");
+        if (r.photo != null && r.photo.length() > 0) choices.add("Retirer la photo");
+        choices.add("Dupliquer");
+        choices.add("Réglages");
+        choices.add("Modifier");
+        choices.add("Supprimer");
+        final String[] items = choices.toArray(new String[choices.size()]);
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
-                .setItems(choices, new DialogInterface.OnClickListener() {
+                .setItems(items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
-                        if (which == 0) {
+                        String choice = items[which];
+                        if (choice.equals(favorite)) {
                             toggleFavorite(r);
-                        } else if (which == 1) {
+                        } else if (choice.equals("Tout voir")) {
                             openAll(r);
-                        } else if (which == 2) {
+                        } else if (choice.equals("Ingrédients")) {
                             openIngredients(r);
-                        } else if (which == 3) {
+                        } else if (choice.equals("Étapes")) {
+                            openSteps(r);
+                        } else if (choice.equals("Partager")) {
                             shareRecipe(r);
-                        } else if (which == 4) {
+                        } else if (choice.equals("Copier les ingrédients")) {
                             copyIngredients(r);
-                        } else if (which == 5) {
+                        } else if (choice.equals("Copier les étapes")) {
                             copySteps(r);
-                        } else if (which == 6) {
+                        } else if (choice.equals("Copier la note")) {
+                            copyNote(r);
+                        } else if (choice.equals("Copier le titre")) {
                             Ui.copy(MainActivity.this, r.title);
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
-                        } else if (which == 7) {
+                        } else if (choice.equals("Copier le créateur")) {
+                            copyCreator(r);
+                        } else if (choice.equals("Changer la catégorie")) {
                             chooseCategory(r);
-                        } else if (which == 8) {
+                        } else if (choice.equals("Changer le créateur")) {
                             chooseCreator(r);
-                        } else if (which == 9) {
+                        } else if (choice.equals("Copier la recette")) {
                             copyFullRecipe(r);
-                        } else if (which == 10) {
+                        } else if (choice.equals("Copier le résumé")) {
                             copySummary(r);
-                        } else if (which == 11) {
+                        } else if (choice.equals("Retirer la photo")) {
+                            removePhoto(r);
+                        } else if (choice.equals("Dupliquer")) {
                             duplicate(r);
-                        } else if (which == 12) {
+                        } else if (choice.equals("Réglages")) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 13) {
+                        } else if (choice.equals("Modifier")) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
@@ -1004,6 +1040,64 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         }
                     }
                 })
+                .show();
+    }
+
+    private void openSteps(final Recipe r) {
+        if (animating || detail != null) return;
+        if (r.steps.isEmpty()) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        rememberOpened(r);
+        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        RecipeView view = new RecipeView(this, r, landscape(), this);
+        view.restore(1, false, view.checked);
+        detail = view;
+        root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+    }
+
+    private void copyNote(Recipe r) {
+        if (r.note == null || r.note.trim().length() == 0) {
+            Ui.message(this, "Aucune note", "Cette recette n'a pas de note.");
+            return;
+        }
+        Ui.copy(this, r.note.trim());
+        Toast.makeText(this, "Note copiée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copyCreator(Recipe r) {
+        String creator = creatorOf(r);
+        if (creator.length() == 0) {
+            Ui.message(this, "Aucun créateur", "Cette recette n'a pas de créateur.");
+            return;
+        }
+        Ui.copy(this, "@" + creator);
+        Toast.makeText(this, "Créateur copié", Toast.LENGTH_SHORT).show();
+    }
+
+    private void removePhoto(final Recipe r) {
+        if (r.photo == null || r.photo.length() == 0) {
+            Ui.message(this, "Aucune photo", "Cette recette n'a pas de photo.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Retirer la photo ?")
+                .setMessage("La photo de « " + r.title + " » sera retirée de la recette.")
+                .setPositiveButton("Retirer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Recipe current = Store.get(MainActivity.this, r.id);
+                        if (current != null) {
+                            current.photo = "";
+                            if (!Store.save(MainActivity.this, current)) {
+                                Ui.message(MainActivity.this, "Enregistrement impossible",
+                                        "La mémoire de la tablette est peut-être pleine.");
+                            }
+                        }
+                        reload();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
                 .show();
     }
 
