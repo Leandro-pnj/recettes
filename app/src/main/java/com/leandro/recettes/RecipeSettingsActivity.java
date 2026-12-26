@@ -253,6 +253,22 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(resetDoneStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView resetChecksLink = Ui.link(this, "Réinitialiser les coches");
+        resetChecksLink.setTextColor(Ui.GREY);
+        resetChecksLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetChecks();
+            }
+        });
+        content.addView(resetChecksLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView countCheckedLink = Ui.link(this, "Compter les ingrédients cochés");
+        countCheckedLink.setTextColor(Ui.GREY);
+        countCheckedLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showCheckedIngredientsCount();
+            }
+        });
+        content.addView(countCheckedLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView shareIngredientsLink = Ui.link(this, "Partager les ingrédients");
         shareIngredientsLink.setTextColor(Ui.GREY);
         shareIngredientsLink.setOnClickListener(new View.OnClickListener() {
@@ -362,6 +378,35 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(shareSummaryLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView countSectionsLink = Ui.link(this, "Compter les sections d'ingrédients");
+        countSectionsLink.setTextColor(Ui.GREY);
+        countSectionsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showIngredientSectionsCount();
+            }
+        });
+        content.addView(countSectionsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareCreatorLink = Ui.link(this, "Partager le créateur");
+        shareCreatorLink.setTextColor(Ui.GREY);
+        shareCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String name = recipe.creator == null ? "" : recipe.creator.trim();
+                if (name.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun créateur", "Cette recette n'a pas de créateur.");
+                } else {
+                    shareText("@" + name, "Partager le créateur");
+                }
+            }
+        });
+        content.addView(shareCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView countWordsLink = Ui.link(this, "Compter les mots");
+        countWordsLink.setTextColor(Ui.GREY);
+        countWordsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showRecipeWordsCount();
+            }
+        });
+        content.addView(countWordsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         if (recipe.created > 0) {
             content.addView(Ui.text(this, "Ajoutée le "
                     + new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(recipe.created)), 16, Ui.GREY),
@@ -667,6 +712,92 @@ public class RecipeSettingsActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private int checkedIngredientsCount() {
+        String raw = getSharedPreferences("coches", MODE_PRIVATE).getString(recipe.id, "");
+        if (raw.length() == 0) return 0;
+        JSONArray a;
+        try {
+            a = new JSONArray(raw);
+        } catch (Exception e) {
+            return 0;
+        }
+        int count = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String ing = recipe.ingredients.get(i);
+            if (ing.endsWith(":")) continue;
+            for (int j = 0; j < a.length(); j++) {
+                if (ing.equals(a.optString(j, ""))) {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
+    private void confirmResetChecks() {
+        if (checkedIngredientsCount() == 0) {
+            Ui.message(this, "Aucun ingrédient coché", "Aucun ingrédient de cette recette n'est coché.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les coches ?")
+                .setMessage("Les ingrédients cochés de cette recette seront décochés.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("coches", MODE_PRIVATE).edit().remove(recipe.id).apply();
+                        Ui.message(RecipeSettingsActivity.this, "Ingrédients décochés",
+                                "Les coches de cette recette sont effacées.");
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void showCheckedIngredientsCount() {
+        int total = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!recipe.ingredients.get(i).endsWith(":")) total++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        int checked = checkedIngredientsCount();
+        int remaining = total - checked;
+        Ui.message(this, "Ingrédients cochés", checked
+                + (checked > 1 ? " ingrédients cochés sur " : " ingrédient coché sur ") + total
+                + "  ·  " + remaining + (remaining > 1 ? " restants" : " restant"));
+    }
+
+    private void showIngredientSectionsCount() {
+        int sections = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (recipe.ingredients.get(i).endsWith(":")) sections++;
+        }
+        if (sections == 0) {
+            Ui.message(this, "Aucune section", "Cette recette n'a aucune section d'ingrédients.");
+            return;
+        }
+        Ui.message(this, "Sections d'ingrédients", sections
+                + (sections > 1 ? " sections dans les ingrédients." : " section dans les ingrédients."));
+    }
+
+    private void showRecipeWordsCount() {
+        int words = countWords(recipe.title);
+        for (int i = 0; i < recipe.ingredients.size(); i++) words += countWords(recipe.ingredients.get(i));
+        for (int i = 0; i < recipe.steps.size(); i++) words += countWords(recipe.steps.get(i));
+        words += countWords(recipe.note);
+        Ui.message(this, "Nombre de mots", "Cette recette contient " + words
+                + (words > 1 ? " mots." : " mot."));
+    }
+
+    private static int countWords(String s) {
+        String value = s == null ? "" : s.trim();
+        if (value.length() == 0) return 0;
+        return value.split("\\s+").length;
     }
 
     private void copySummary() {
