@@ -18,6 +18,8 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -221,6 +223,30 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyDoneStepsLink = Ui.link(this, "Copier les étapes faites");
+        copyDoneStepsLink.setTextColor(Ui.GREY);
+        copyDoneStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = settingsDoneStepsText();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucune étape faite",
+                            "Aucune étape de cette recette n'est marquée comme faite.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Étapes faites copiées",
+                            "Les étapes faites sont dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyDoneStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView resetDoneStepsLink = Ui.link(this, "Réinitialiser les étapes faites");
+        resetDoneStepsLink.setTextColor(Ui.GREY);
+        resetDoneStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetDoneSteps();
+            }
+        });
+        content.addView(resetDoneStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView shareIngredientsLink = Ui.link(this, "Partager les ingrédients");
         shareIngredientsLink.setTextColor(Ui.GREY);
         shareIngredientsLink.setOnClickListener(new View.OnClickListener() {
@@ -487,6 +513,51 @@ public class RecipeSettingsActivity extends Screen {
             text.append(i + 1).append(". ").append(recipe.steps.get(i)).append("\n");
         }
         return text.toString().trim();
+    }
+
+    private String settingsDoneStepsText() {
+        String raw = getSharedPreferences("etapesfaites", MODE_PRIVATE).getString(recipe.id, "");
+        if (raw.length() == 0) return "";
+        JSONArray a;
+        try {
+            a = new JSONArray(raw);
+        } catch (Exception e) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.steps.size(); i++) {
+            String step = recipe.steps.get(i);
+            boolean isDone = false;
+            for (int j = 0; j < a.length(); j++) {
+                if (step.equals(a.optString(j, ""))) {
+                    isDone = true;
+                    break;
+                }
+            }
+            if (!isDone) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(i + 1).append(". ").append(step);
+        }
+        return text.toString();
+    }
+
+    private void confirmResetDoneSteps() {
+        if (settingsDoneStepsText().length() == 0) {
+            Ui.message(this, "Aucune étape faite", "Aucune étape de cette recette n'est marquée comme faite.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les étapes faites ?")
+                .setMessage("La progression de cette recette sera effacée.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("etapesfaites", MODE_PRIVATE).edit().remove(recipe.id).apply();
+                        Ui.message(RecipeSettingsActivity.this, "Étapes faites effacées",
+                                "La progression de cette recette est remise à zéro.");
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void copySummary() {

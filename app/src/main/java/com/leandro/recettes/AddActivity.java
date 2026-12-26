@@ -243,6 +243,42 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(forgetLast, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetCreators = Ui.link(this, "Réinitialiser les créateurs");
+        resetCreators.setTextColor(Ui.GREY);
+        resetCreators.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetCreators();
+            }
+        });
+        content.addView(resetCreators, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+    }
+
+    private void confirmResetCreators() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les créateurs ?")
+                .setMessage("Le créateur de toutes les recettes sera effacé.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.creator != null && r.creator.trim().length() > 0) {
+                                r.creator = "";
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucun créateur", "Aucune recette n'a de créateur.");
+                        } else {
+                            Ui.message(AddActivity.this, "Créateurs réinitialisés",
+                                    changed + (changed > 1 ? " recettes n'ont plus de créateur."
+                                            : " recette n'a plus de créateur."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void confirmResetFavorites() {
@@ -389,6 +425,8 @@ public class AddActivity extends Screen {
         int ingTotal = 0;
         int stepTotal = 0;
         int stepsDone = 0;
+        int noStep = 0;
+        int noCreator = 0;
         SharedPreferences donePrefs = getSharedPreferences("etapesfaites", MODE_PRIVATE);
         ArrayList<String> creatorNames = new ArrayList<String>();
         String[] categories = {"Entrée", "Plat", "Dessert", "Boisson", "Autre"};
@@ -407,6 +445,7 @@ public class AddActivity extends Screen {
             }
             ingTotal += ing;
             stepTotal += r.steps.size();
+            if (r.steps.isEmpty()) noStep++;
             String doneRaw = donePrefs.getString(r.id, "");
             if (doneRaw.length() > 0) {
                 try {
@@ -424,6 +463,7 @@ public class AddActivity extends Screen {
                 }
             }
             String creator = r.creator == null ? "" : r.creator.trim();
+            if (creator.length() == 0) noCreator++;
             if (creator.length() > 0) {
                 boolean known = false;
                 for (int j = 0; j < creatorNames.size(); j++) {
@@ -450,6 +490,8 @@ public class AddActivity extends Screen {
         text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
         text.append(notes).append(" avec note").append("\n");
         text.append(quick).append(" rapides (30 min ou moins)").append("\n");
+        text.append(noStep).append(" sans étape").append("\n");
+        text.append(noCreator).append(" sans créateur").append("\n");
         text.append(creatorNames.size()).append(creatorNames.size() > 1 ? " créateurs" : " créateur").append("\n");
         if (stepsDone == 0) {
             text.append("Aucune étape faite").append("\n");
