@@ -247,6 +247,17 @@ public class EditActivity extends Screen {
                 move(box, row, 1);
             }
         }));
+        row.addView(small("\u29C9", new View.OnClickListener() {
+            public void onClick(View v) {
+                EditText field = (EditText) row.getChildAt(0);
+                int from = box.indexOfChild(row);
+                addRow(box, field.getText().toString(), step);
+                int last = box.getChildCount() - 1;
+                View created = box.getChildAt(last);
+                box.removeViewAt(last);
+                box.addView(created, Math.min(from + 1, box.getChildCount()));
+            }
+        }));
         row.addView(small("\u00d7", new View.OnClickListener() {
             public void onClick(View v) {
                 box.removeView(row);

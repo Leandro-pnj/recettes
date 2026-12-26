@@ -41,6 +41,21 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(paste, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        Button copyLink = Ui.button(this, "Copier le lien", false);
+        copyLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = link.getText().toString().trim();
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun lien à copier",
+                            "Collez d'abord un lien TikTok dans le champ.");
+                } else {
+                    Ui.copy(RecipeSettingsActivity.this, value);
+                    Ui.message(RecipeSettingsActivity.this, "Lien copié",
+                            "Le lien est dans le presse-papiers.");
+                }
+            }
+        });
+        content.addView(copyLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         direct = new Switch(this);
         direct.setText("Directement ouvrir dans TikTok");

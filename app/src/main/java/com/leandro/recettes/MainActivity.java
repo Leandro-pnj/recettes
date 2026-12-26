@@ -310,7 +310,11 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     }
 
     private String favoritesText() {
-        return favoritesOnly ? "Favoris : oui" : "Favoris : non";
+        int count = 0;
+        for (int i = 0; i < recipes.size(); i++) {
+            if (recipes.get(i).favorite) count++;
+        }
+        return "Favoris (" + count + ") : " + (favoritesOnly ? "oui" : "non");
     }
 
     private void openRandom() {
@@ -367,6 +371,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         adapter.notifyDataSetChanged();
         int count = shown.size();
         if (countLabel != null) countLabel.setText(count + (count > 1 ? " recettes" : " recette"));
+        if (favoritesLabel != null) favoritesLabel.setText(favoritesText());
         boolean activeFilters = (search != null && search.getText().toString().trim().length() > 0)
                 || favoritesOnly || categoryFilter.length() > 0;
         if (clearFiltersLabel != null) clearFiltersLabel.setVisibility(activeFilters ? View.VISIBLE : View.GONE);
@@ -374,7 +379,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
             empty.setText("Touchez + pour ajouter une recette");
             empty.setVisibility(View.VISIBLE);
         } else if (shown.isEmpty()) {
-            empty.setText("Aucune recette ne correspond");
+            int favorites = 0;
+            for (int i = 0; i < recipes.size(); i++) if (recipes.get(i).favorite) favorites++;
+            empty.setText(favoritesOnly && favorites == 0 ? "Aucune recette favorite" : "Aucune recette ne correspond");
             empty.setVisibility(View.VISIBLE);
         } else {
             empty.setVisibility(View.GONE);
@@ -571,7 +578,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
 
     private void menu(final Recipe r) {
         String favorite = r.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
-        String[] choices = {favorite, "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
+        String[] choices = {favorite, "Tout voir", "Copier le titre", "Changer la catégorie", "Dupliquer", "Réglages", "Modifier", "Supprimer"};
         new AlertDialog.Builder(this)
                 .setTitle(r.title)
                 .setItems(choices, new DialogInterface.OnClickListener() {
@@ -579,16 +586,18 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         if (which == 0) {
                             toggleFavorite(r);
                         } else if (which == 1) {
+                            openAll(r);
+                        } else if (which == 2) {
                             Ui.copy(MainActivity.this, r.title);
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
-                        } else if (which == 2) {
-                            chooseCategory(r);
                         } else if (which == 3) {
-                            duplicate(r);
+                            chooseCategory(r);
                         } else if (which == 4) {
+                            duplicate(r);
+                        } else if (which == 5) {
                             startActivity(new Intent(MainActivity.this, RecipeSettingsActivity.class)
                                     .putExtra("id", r.id));
-                        } else if (which == 5) {
+                        } else if (which == 6) {
                             startActivity(new Intent(MainActivity.this, EditActivity.class)
                                     .putExtra("id", r.id));
                         } else {
@@ -597,6 +606,15 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                     }
                 })
                 .show();
+    }
+
+    private void openAll(final Recipe r) {
+        if (animating || detail != null) return;
+        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        RecipeView view = new RecipeView(this, r, landscape(), this);
+        view.restore(0, true, view.checked);
+        detail = view;
+        root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
     }
 
     private void chooseCategory(final Recipe r) {
