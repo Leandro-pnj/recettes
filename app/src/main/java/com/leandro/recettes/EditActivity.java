@@ -25,6 +25,7 @@ import java.io.OutputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -229,6 +230,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(removeEmpty, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView sortIngredientsLink = Ui.link(this, "Trier les ingrédients");
+        sortIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                sortIngredients();
+            }
+        });
+        content.addView(sortIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView removeDuplicates = Ui.link(this, "Supprimer les ingrédients en double");
+        removeDuplicates.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmRemoveDuplicates();
+            }
+        });
+        content.addView(removeDuplicates, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -263,6 +278,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(invertSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView pasteStepsLink = Ui.link(this, "Coller des étapes");
+        pasteStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteSteps();
+            }
+        });
+        content.addView(pasteStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView capitalizeStepsLink = Ui.link(this, "Majuscule au début des étapes");
+        capitalizeStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                capitalizeSteps();
+            }
+        });
+        content.addView(capitalizeStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         updateCounts();
 
         heading("Note");
@@ -288,6 +317,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(clearNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView copyNote = Ui.link(this, "Copier la note");
+        copyNote.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyCurrentNote();
+            }
+        });
+        content.addView(copyNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
         heading("Détails");
@@ -641,6 +677,179 @@ public class EditActivity extends Screen {
                 .setMessage(sb.toString())
                 .setPositiveButton("OK", null)
                 .show();
+    }
+
+    private static String rowText(View row) {
+        return ((EditText) ((LinearLayout) row).getChildAt(0)).getText().toString();
+    }
+
+    private void sortIngredients() {
+        if (ingredients == null || ingredients.getChildCount() < 2) {
+            Ui.message(this, "Rien à trier", "Il faut au moins deux ingrédients.");
+            return;
+        }
+        ArrayList<View> rows = new ArrayList<View>();
+        for (int i = 0; i < ingredients.getChildCount(); i++) rows.add(ingredients.getChildAt(i));
+        ArrayList<View> ordered = new ArrayList<View>();
+        ArrayList<View> block = new ArrayList<View>();
+        for (int i = 0; i < rows.size(); i++) {
+            View row = rows.get(i);
+            if (rowText(row).trim().endsWith(":")) {
+                sortBlock(block, ordered);
+                ordered.add(row);
+            } else {
+                block.add(row);
+            }
+        }
+        sortBlock(block, ordered);
+        boolean changed = false;
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i) != ordered.get(i)) {
+                changed = true;
+                break;
+            }
+        }
+        if (!changed) {
+            Toast.makeText(this, "Ingrédients déjà triés", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ingredients.removeAllViews();
+        for (int i = 0; i < ordered.size(); i++) {
+            ingredients.addView(ordered.get(i), Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        }
+        Toast.makeText(this, "Ingrédients triés", Toast.LENGTH_SHORT).show();
+    }
+
+    private static void sortBlock(ArrayList<View> block, ArrayList<View> out) {
+        Collections.sort(block, new Comparator<View>() {
+            public int compare(View a, View b) {
+                return rowText(a).trim().toLowerCase(Locale.FRENCH)
+                        .compareTo(rowText(b).trim().toLowerCase(Locale.FRENCH));
+            }
+        });
+        out.addAll(block);
+        block.clear();
+    }
+
+    private void confirmRemoveDuplicates() {
+        if (ingredients == null || ingredients.getChildCount() < 2) {
+            Ui.message(this, "Aucun doublon", "Aucun ingrédient n'est présent plusieurs fois.");
+            return;
+        }
+        final ArrayList<View> toRemove = duplicateRows();
+        if (toRemove.isEmpty()) {
+            Ui.message(this, "Aucun doublon", "Aucun ingrédient n'est présent plusieurs fois.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les doublons ?")
+                .setMessage(toRemove.size() + (toRemove.size() > 1
+                        ? " lignes d'ingrédients en double seront supprimées."
+                        : " ligne d'ingrédient en double sera supprimée."))
+                .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        for (int i = 0; i < toRemove.size(); i++) ingredients.removeView(toRemove.get(i));
+                        updateCounts();
+                        Toast.makeText(EditActivity.this,
+                                toRemove.size() + (toRemove.size() > 1 ? " doublons supprimés" : " doublon supprimé"),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private ArrayList<View> duplicateRows() {
+        ArrayList<View> dups = new ArrayList<View>();
+        ArrayList<String> seen = new ArrayList<String>();
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            View row = ingredients.getChildAt(i);
+            String s = rowText(row).trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            String key = s.toLowerCase(Locale.FRENCH);
+            if (seen.contains(key)) dups.add(row);
+            else seen.add(key);
+        }
+        return dups;
+    }
+
+    private void pasteSteps() {
+        String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord des étapes dans le presse-papiers.");
+            return;
+        }
+        String[] lines = clip.split("\\r?\\n");
+        int added = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.startsWith("- ")) line = line.substring(2).trim();
+            line = stripStepNumber(line);
+            if (line.length() == 0) continue;
+            addRow(steps, line, true);
+            added++;
+        }
+        if (added == 0) {
+            Toast.makeText(this, "Aucune ligne à coller", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, added + (added > 1 ? " étapes collées" : " étape collée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String stripStepNumber(String line) {
+        int i = 0;
+        while (i < line.length() && line.charAt(i) >= '0' && line.charAt(i) <= '9') i++;
+        if (i > 0 && i < line.length()) {
+            char ch = line.charAt(i);
+            if (ch == '.' || ch == ')' || ch == '-') {
+                String rest = line.substring(i + 1).trim();
+                if (rest.length() > 0) return rest;
+            }
+        }
+        return line;
+    }
+
+    private void copyCurrentNote() {
+        String value = note == null ? "" : note.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucune note", "Écrivez d'abord une note.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Note copiée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void capitalizeSteps() {
+        if (steps == null) return;
+        int changed = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String before = e.getText().toString();
+            String after = capitalizeFirst(before);
+            if (!after.equals(before)) {
+                e.setText(after);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            Toast.makeText(this, "Aucune majuscule à ajouter", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, changed + (changed > 1 ? " étapes modifiées" : " étape modifiée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String capitalizeFirst(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (Character.isWhitespace(ch)) continue;
+            if (Character.isLetter(ch) && Character.isLowerCase(ch)) {
+                return s.substring(0, i) + Character.toUpperCase(ch) + s.substring(i + 1);
+            }
+            return s;
+        }
+        return s;
     }
 
     private void cleanSpaces() {
