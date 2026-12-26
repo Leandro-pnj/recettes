@@ -63,6 +63,7 @@ final class RecipeView extends LinearLayout {
     private TextView remainingLabel;
     private TextView copyRemaining;
     private TextView shareRemaining;
+    private TextView copyChecked;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingSpeech;
@@ -242,6 +243,7 @@ final class RecipeView extends LinearLayout {
         }
         addView(body, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         loadChecked();
+        page = savedPage();
         render();
     }
 
@@ -403,6 +405,7 @@ final class RecipeView extends LinearLayout {
     private void addCopyIngredients(LinearLayout content) {
         copyRemaining = null;
         shareRemaining = null;
+        copyChecked = null;
         if (recipe.ingredients.isEmpty()) return;
         TextView copy = Ui.link(getContext(), "Copier la liste des ingrédients");
         copy.setOnClickListener(new OnClickListener() {
@@ -445,6 +448,31 @@ final class RecipeView extends LinearLayout {
         });
         content.addView(shareRemaining, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         shareRemaining.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        copyChecked = Ui.link(getContext(), "Copier les ingrédients cochés");
+        copyChecked.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                String text = checkedIngredientsText();
+                if (text.length() == 0) {
+                    Toast.makeText(getContext(), "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+                } else {
+                    Ui.copy(getContext(), text);
+                    Toast.makeText(getContext(), "Ingrédients cochés copiés", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        content.addView(copyChecked, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        copyChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+    }
+
+    private String checkedIngredientsText() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (!checked.contains(i)) continue;
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            text.append("- ").append(s).append("\n");
+        }
+        return text.toString().trim();
     }
 
     private String remainingIngredientsText() {
@@ -796,12 +824,28 @@ final class RecipeView extends LinearLayout {
         render();
     }
 
+    private SharedPreferences readingPrefs() {
+        return getContext().getSharedPreferences("lecture", Context.MODE_PRIVATE);
+    }
+
+    private int savedPage() {
+        int saved = readingPrefs().getInt(recipe.id, 0);
+        if (saved < 0 || saved > recipe.steps.size()) return 0;
+        return saved;
+    }
+
+    private void savePage(int value) {
+        if (value <= 0) return;
+        readingPrefs().edit().putInt(recipe.id, value).apply();
+    }
+
     private void go(int delta) {
         int wanted = Math.max(0, Math.min(recipe.steps.size(), page + delta));
         if (wanted == page) return;
         cancelTimer();
         stopSpeaking();
         page = wanted;
+        savePage(page);
         render();
         View v = holder.getChildAt(0);
         if (v != null) {
@@ -859,6 +903,7 @@ final class RecipeView extends LinearLayout {
                         stopSpeaking();
                         showAll = false;
                         page = stepIndex;
+                        savePage(page);
                         render();
                     }
                 });
@@ -885,7 +930,7 @@ final class RecipeView extends LinearLayout {
             navigation.setVisibility(VISIBLE);
             int total = recipe.steps.size();
             if (page == 0) {
-                indicator.setText("Ingrédients");
+                indicator.setText(ingredientsIndicator());
                 addIngredients(content);
                 addExtras(content);
             } else {
@@ -943,6 +988,29 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(toIngredients);
+                if (recipe.note.length() > 0) {
+                    TextView viewNote = Ui.link(c, "Voir la note");
+                    viewNote.setOnClickListener(new OnClickListener() {
+                        public void onClick(View v) {
+                            new AlertDialog.Builder(c)
+                                    .setTitle("Note")
+                                    .setMessage(recipe.note)
+                                    .setPositiveButton("Fermer", null)
+                                    .show();
+                        }
+                    });
+                    content.addView(viewNote);
+                }
+                TextView seeAll = Ui.link(c, "Tout voir");
+                seeAll.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        cancelTimer();
+                        stopSpeaking();
+                        showAll = true;
+                        render();
+                    }
+                });
+                content.addView(seeAll);
             }
             previous.setEnabled(page > 0);
             previous.setAlpha(page > 0 ? 1f : 0.35f);
@@ -988,6 +1056,7 @@ final class RecipeView extends LinearLayout {
                     strike(box);
                     saveChecked();
                     updateCheckedLinks();
+                    if (!showAll && page == 0) indicator.setText(ingredientsIndicator());
                 }
             });
             content.addView(box, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
@@ -1017,6 +1086,18 @@ final class RecipeView extends LinearLayout {
         remainingLabel = Ui.text(c, "", 16, Ui.GREY);
         content.addView(remainingLabel, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
         updateCheckedLinks();
+    }
+
+    private String ingredientsIndicator() {
+        int total = 0;
+        int done = 0;
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            if (recipe.ingredients.get(i).endsWith(":")) continue;
+            total++;
+            if (checked.contains(i)) done++;
+        }
+        if (total == 0) return "Ingrédients";
+        return "Ingrédients (" + done + "/" + total + ")";
     }
 
     private boolean hasCheckableIngredient() {
@@ -1062,6 +1143,9 @@ final class RecipeView extends LinearLayout {
         }
         if (shareRemaining != null) {
             shareRemaining.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
+        }
+        if (copyChecked != null) {
+            copyChecked.setVisibility(checked.isEmpty() ? GONE : VISIBLE);
         }
     }
 
