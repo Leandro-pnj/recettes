@@ -208,6 +208,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(clearIngredients, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView pasteIngredients = Ui.link(this, "Coller des ingrédients");
+        pasteIngredients.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pasteIngredients();
+            }
+        });
+        content.addView(pasteIngredients, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView copyIngredientsLink = Ui.link(this, "Copier les ingrédients");
+        copyIngredientsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyCurrentIngredients();
+            }
+        });
+        content.addView(copyIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView removeEmpty = Ui.link(this, "Supprimer les lignes vides");
+        removeEmpty.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                removeEmptyRows();
+            }
+        });
+        content.addView(removeEmpty, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -228,6 +249,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(clearSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView copyStepsLink = Ui.link(this, "Copier les étapes");
+        copyStepsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                copyCurrentSteps();
+            }
+        });
+        content.addView(copyStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView invertSteps = Ui.link(this, "Inverser les étapes");
+        invertSteps.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmInvertSteps();
+            }
+        });
+        content.addView(invertSteps, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         updateCounts();
 
         heading("Note");
@@ -685,6 +720,110 @@ public class EditActivity extends Screen {
             }
         }
         return changed;
+    }
+
+    private void pasteIngredients() {
+        String clip = Ui.clipboard(this);
+        if (clip == null || clip.trim().length() == 0) {
+            Ui.message(this, "Rien à coller", "Copiez d'abord des ingrédients dans le presse-papiers.");
+            return;
+        }
+        String[] lines = clip.split("\\r?\\n");
+        int added = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.startsWith("- ")) line = line.substring(2).trim();
+            if (line.length() == 0) continue;
+            addRow(ingredients, line, false);
+            added++;
+        }
+        if (added == 0) {
+            Toast.makeText(this, "Aucune ligne à coller", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, added + (added > 1 ? " ingrédients collés" : " ingrédient collé"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyCurrentIngredients() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0) continue;
+            if (s.endsWith(":")) sb.append(s).append("\n");
+            else sb.append("- ").append(s).append("\n");
+        }
+        String value = sb.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucun ingrédient", "Ajoutez d'abord des ingrédients.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Ingrédients copiés", Toast.LENGTH_SHORT).show();
+    }
+
+    private void copyCurrentSteps() {
+        StringBuilder sb = new StringBuilder();
+        int n = 1;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            EditText e = (EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0);
+            String s = e.getText().toString().trim();
+            if (s.length() == 0) continue;
+            sb.append(n).append(". ").append(s).append("\n");
+            n++;
+        }
+        String value = sb.toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Aucune étape", "Ajoutez d'abord des étapes.");
+            return;
+        }
+        Ui.copy(this, value);
+        Toast.makeText(this, "Étapes copiées", Toast.LENGTH_SHORT).show();
+    }
+
+    private void confirmInvertSteps() {
+        if (steps == null || steps.getChildCount() < 2) {
+            Ui.message(this, "Rien à inverser", "Il faut au moins deux étapes.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Inverser l'ordre des étapes ?")
+                .setMessage("La dernière étape deviendra la première.")
+                .setPositiveButton("Inverser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        ArrayList<View> rows = new ArrayList<View>();
+                        for (int i = 0; i < steps.getChildCount(); i++) rows.add(steps.getChildAt(i));
+                        steps.removeAllViews();
+                        for (int i = rows.size() - 1; i >= 0; i--) steps.addView(rows.get(i));
+                        Toast.makeText(EditActivity.this, "Étapes inversées", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void removeEmptyRows() {
+        int removed = removeEmptyIn(ingredients) + removeEmptyIn(steps);
+        updateCounts();
+        if (removed == 0) {
+            Toast.makeText(this, "Aucune ligne vide", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, removed + (removed > 1 ? " lignes vides supprimées" : " ligne vide supprimée"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private int removeEmptyIn(LinearLayout box) {
+        int removed = 0;
+        for (int i = box.getChildCount() - 1; i >= 0; i--) {
+            EditText e = (EditText) ((LinearLayout) box.getChildAt(i)).getChildAt(0);
+            if (e.getText().toString().trim().length() == 0) {
+                box.removeViewAt(i);
+                removed++;
+            }
+        }
+        return removed;
     }
 
     private void confirmClearSteps() {
