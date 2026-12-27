@@ -502,6 +502,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(lowercaseIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView lowercaseIngredientsCountLink = Ui.link(this, "Compter les ingrédients qui commencent par une minuscule");
+        lowercaseIngredientsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientsStartingLowercase();
+            }
+        });
+        content.addView(lowercaseIngredientsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView longIngredientsCountLink = Ui.link(this, "Compter les ingrédients très longs");
+        longIngredientsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countLongIngredients();
+            }
+        });
+        content.addView(longIngredientsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView uppercaseIngredientsLink = Ui.link(this, "Ingrédients écrits en majuscules");
         uppercaseIngredientsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -613,6 +627,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stepsWithoutFinalDotLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsWithoutFinalDotCountLink = Ui.link(this, "Compter les étapes sans point final");
+        stepsWithoutFinalDotCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepsWithoutFinalDot();
+            }
+        });
+        content.addView(stepsWithoutFinalDotCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView stepsLowercaseLink = Ui.link(this, "Étapes qui commencent par une minuscule");
         stepsLowercaseLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -655,6 +676,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView longStepsCountLink = Ui.link(this, "Compter les étapes très longues");
+        longStepsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countLongSteps();
+            }
+        });
+        content.addView(longStepsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView shortStepsLink = Ui.link(this, "Étapes très courtes");
         shortStepsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -669,6 +697,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(durationStepsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView durationStepsCountLink = Ui.link(this, "Compter les étapes avec une durée");
+        durationStepsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepsWithDuration();
+            }
+        });
+        content.addView(durationStepsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView uniqueStepsLink = Ui.link(this, "Compter les étapes uniques");
         uniqueStepsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2771,6 +2806,130 @@ public class EditActivity extends Screen {
         }
         Ui.message(this, "Étapes en majuscule", upper + (upper > 1 ? " étapes commencent par une majuscule sur "
                 : " étape commence par une majuscule sur ") + total + (total > 1 ? " étapes." : " étape."));
+    }
+
+    private void countIngredientsStartingLowercase() {
+        if (ingredients == null) return;
+        int total = 0;
+        int lower = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            total++;
+            char first = s.charAt(0);
+            if (Character.isLetter(first) && Character.isLowerCase(first)) lower++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        if (lower == 0) {
+            Ui.message(this, "Ingrédients en minuscule",
+                    "Tous les ingrédients commencent par une majuscule sur " + total
+                            + (total > 1 ? " ingrédients." : " ingrédient."));
+            return;
+        }
+        Ui.message(this, "Ingrédients en minuscule", lower + (lower > 1 ? " ingrédients commencent par une minuscule sur "
+                : " ingrédient commence par une minuscule sur ") + total + (total > 1 ? " ingrédients." : " ingrédient."));
+    }
+
+    private void countLongIngredients() {
+        if (ingredients == null) return;
+        int total = 0;
+        int longOnes = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            total++;
+            if (s.length() > 100) longOnes++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        if (longOnes == 0) {
+            Ui.message(this, "Ingrédients très longs", "Aucun ingrédient ne dépasse 100 caractères sur " + total
+                    + (total > 1 ? " ingrédients." : " ingrédient."));
+            return;
+        }
+        Ui.message(this, "Ingrédients très longs", longOnes + (longOnes > 1 ? " ingrédients dépassent 100 caractères sur "
+                : " ingrédient dépasse 100 caractères sur ") + total + (total > 1 ? " ingrédients." : " ingrédient."));
+    }
+
+    private void countStepsWithoutFinalDot() {
+        if (steps == null) return;
+        int total = 0;
+        int missing = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            char last = s.charAt(s.length() - 1);
+            if (last == '.' || last == '!' || last == '?' || last == '…') continue;
+            missing++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        if (missing == 0) {
+            Ui.message(this, "Étapes sans point final",
+                    "Toutes les étapes se terminent par un point sur " + total + (total > 1 ? " étapes." : " étape."));
+            return;
+        }
+        Ui.message(this, "Étapes sans point final", missing + (missing > 1 ? " étapes n'ont pas de point final sur "
+                : " étape n'a pas de point final sur ") + total + (total > 1 ? " étapes." : " étape."));
+    }
+
+    private void countLongSteps() {
+        if (steps == null) return;
+        int total = 0;
+        int longOnes = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            if (s.length() > 300) longOnes++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        if (longOnes == 0) {
+            Ui.message(this, "Étapes très longues", "Aucune étape ne dépasse 300 caractères sur " + total
+                    + (total > 1 ? " étapes." : " étape."));
+            return;
+        }
+        Ui.message(this, "Étapes très longues", longOnes + (longOnes > 1 ? " étapes dépassent 300 caractères sur "
+                : " étape dépasse 300 caractères sur ") + total + (total > 1 ? " étapes." : " étape."));
+    }
+
+    private void countStepsWithDuration() {
+        if (steps == null) return;
+        int total = 0;
+        int withDuration = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            if (hasMinutesDuration(s)) withDuration++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        if (withDuration == 0) {
+            Ui.message(this, "Étapes avec une durée", "Aucune étape ne contient de durée en minutes sur " + total
+                    + (total > 1 ? " étapes." : " étape."));
+            return;
+        }
+        Ui.message(this, "Étapes avec une durée", withDuration + (withDuration > 1 ? " étapes contiennent une durée sur "
+                : " étape contient une durée sur ") + total + (total > 1 ? " étapes." : " étape."));
     }
 
     private void frenchDecimals() {
