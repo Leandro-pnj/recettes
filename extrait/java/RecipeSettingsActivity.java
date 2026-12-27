@@ -1,0 +1,147 @@
+package com.leandro.recettes;
+
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.Switch;
+import android.widget.TextView;
+
+/** Reglages d'une recette : lien TikTok et ouverture directe. */
+public class RecipeSettingsActivity extends Screen {
+    private Recipe recipe;
+    private EditText link;
+    private Switch direct;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        recipe = Store.get(this, getIntent().getStringExtra("id"));
+        if (recipe == null) {
+            finish();
+            return;
+        }
+        build("Réglages");
+        content.addView(Ui.text(this, recipe.title, 19, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+
+        content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
+        link = Ui.field(this, "https://vm.tiktok.com/...", false);
+        link.setText(recipe.link);
+        content.addView(link, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+        Button paste = Ui.button(this, "Coller", false);
+        paste.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String s = Ui.clipboard(RecipeSettingsActivity.this);
+                String found = TikTok.extractLink(s);
+                link.setText(found != null ? found : s.trim());
+            }
+        });
+        content.addView(paste, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
+
+        direct = new Switch(this);
+        direct.setText("Directement ouvrir dans TikTok");
+        direct.setTextSize(19);
+        direct.setTextColor(Ui.INK);
+        direct.setChecked(recipe.openDirect && recipe.link.length() > 0);
+        content.addView(direct, Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
+        direct.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) {
+                if (on && link.getText().toString().trim().length() == 0) askLink();
+            }
+        });
+
+        Button done = Ui.button(this, "Terminé", true);
+        done.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                onBackPressed();
+            }
+        });
+        content.addView(done, Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
+
+        TextView backup = Ui.link(this, "Sauvegarde de mes recettes");
+        backup.setTextColor(Ui.GREY);
+        backup.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(RecipeSettingsActivity.this, BackupActivity.class));
+            }
+        });
+        content.addView(backup, Ui.lp(this, Ui.MATCH, Ui.WRAP, 30));
+    }
+
+    private void askLink() {
+        final EditText field = Ui.field(this, "Collez le lien TikTok", false);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Quel est le lien TikTok ?")
+                .setView(field)
+                .setPositiveButton("Valider", null)
+                .setNegativeButton("Annuler", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        direct.setChecked(false);
+                    }
+                })
+                .setNeutralButton("Coller", null)
+                .create();
+        dialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            public void onCancel(DialogInterface d) {
+                direct.setChecked(false);
+            }
+        });
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                field.setText(Ui.clipboard(RecipeSettingsActivity.this));
+            }
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String found = TikTok.extractLink(field.getText().toString());
+                if (found == null) {
+                    field.setError("Lien TikTok non reconnu");
+                } else {
+                    link.setText(found);
+                    dialog.dismiss();
+                }
+            }
+        });
+    }
+
+    /** Enregistre. Renvoie false si le lien saisi n'est pas un lien TikTok. */
+    private boolean save() {
+        String typed = link.getText().toString().trim();
+        String found = typed.length() == 0 ? "" : TikTok.extractLink(typed);
+        if (found == null) return false;
+        Recipe current = Store.get(this, recipe.id);
+        if (current == null) return true;
+        current.link = found;
+        current.openDirect = direct.isChecked() && found.length() > 0;
+        return Store.save(this, current);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (recipe != null && link != null) save();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (recipe == null || save()) {
+            finish();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Lien TikTok non reconnu")
+                .setMessage("Le lien n'a pas été enregistré.")
+                .setPositiveButton("Corriger", null)
+                .setNegativeButton("Quitter", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        finish();
+                    }
+                })
+                .show();
+    }
+}
