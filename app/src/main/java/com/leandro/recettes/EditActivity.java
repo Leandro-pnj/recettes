@@ -2,9 +2,11 @@ package com.leandro.recettes;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.text.Editable;
@@ -97,10 +99,17 @@ public class EditActivity extends Screen {
         camera.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 File f = capture();
-                if (f == null) return;
+                if (f == null) {
+                    Ui.message(EditActivity.this, "Stockage indisponible", "Utilisez la galerie.");
+                    return;
+                }
                 f.delete();
-                start(new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                        .putExtra(MediaStore.EXTRA_OUTPUT, Uri.fromFile(f)), CAMERA);
+                Uri output = Build.VERSION.SDK_INT >= 24 ? ShareProvider.uriFor(EditActivity.this, f) : Uri.fromFile(f);
+                Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        .putExtra(MediaStore.EXTRA_OUTPUT, output)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                intent.setClipData(ClipData.newRawUri("photo", output));
+                start(intent, CAMERA);
             }
         });
         buttons.addView(gallery, Ui.weight(this, 0));
@@ -3721,12 +3730,9 @@ public class EditActivity extends Screen {
     }
 
     private File capture() {
+        if (Build.VERSION.SDK_INT >= 24) return new File(ShareProvider.dir(this), "capture.jpg");
         File dir = getExternalFilesDir(null);
-        if (dir == null) {
-            Ui.message(this, "Stockage indisponible", "Utilisez la galerie.");
-            return null;
-        }
-        return new File(dir, "capture.jpg");
+        return dir == null ? null : new File(dir, "capture.jpg");
     }
 
     private void start(Intent i, int code) {

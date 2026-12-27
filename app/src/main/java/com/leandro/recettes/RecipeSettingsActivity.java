@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.BitmapFactory;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.text.InputType;
@@ -1493,9 +1494,15 @@ public class RecipeSettingsActivity extends Screen {
             Ui.message(this, "Aucune photo", "Cette recette n'a pas de photo à partager.");
             return;
         }
+        Uri stream = Build.VERSION.SDK_INT >= 24 ? ShareProvider.sharedUri(this, f) : Uri.fromFile(f);
+        if (stream == null) {
+            Ui.message(this, "Partage impossible", "Impossible de préparer cette photo.");
+            return;
+        }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("image/jpeg");
-        send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        send.putExtra(Intent.EXTRA_STREAM, stream);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
         try {
             startActivity(Intent.createChooser(send, "Partager la photo"));

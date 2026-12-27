@@ -1,5 +1,6 @@
 package com.leandro.recettes;
 
+import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -10,10 +11,12 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -93,9 +96,21 @@ public class MainActivity extends Activity implements RecipeView.Listener {
     private RecipeView detail;
     private boolean animating;
 
+    /** Demande l'acces au stockage sur les Android recents (necessaire pour les sauvegardes). */
+    private void askStorage() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE}, 120);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        askStorage();
         sortMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("tri", 0);
         favoritesOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("favoris", false);
         quickOnly = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("rapides", false);

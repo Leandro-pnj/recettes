@@ -12,6 +12,7 @@ import android.media.MediaScannerConnection;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.CountDownTimer;
 import android.os.Environment;
 import android.speech.tts.TextToSpeech;
@@ -646,9 +647,15 @@ final class RecipeView extends LinearLayout {
             Toast.makeText(getContext(), "Photo introuvable", Toast.LENGTH_SHORT).show();
             return;
         }
+        Uri stream = Build.VERSION.SDK_INT >= 24 ? ShareProvider.sharedUri(getContext(), f) : Uri.fromFile(f);
+        if (stream == null) {
+            Ui.message(getContext(), "Partage impossible", "Impossible de préparer cette photo.");
+            return;
+        }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("image/jpeg");
-        send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        send.putExtra(Intent.EXTRA_STREAM, stream);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.putExtra(Intent.EXTRA_SUBJECT, recipe.title);
         try {
             getContext().startActivity(Intent.createChooser(send, "Partager la photo"));

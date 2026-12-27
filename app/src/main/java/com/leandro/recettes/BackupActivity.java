@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.View;
@@ -1495,9 +1496,15 @@ public class BackupActivity extends Screen {
     }
 
     private void share(File file) {
+        Uri stream = Build.VERSION.SDK_INT >= 24 ? ShareProvider.sharedUri(this, file) : Uri.fromFile(file);
+        if (stream == null) {
+            Ui.message(this, "Partage impossible", "Impossible de préparer ce fichier.");
+            return;
+        }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("application/zip");
-        send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(file));
+        send.putExtra(Intent.EXTRA_STREAM, stream);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.putExtra(Intent.EXTRA_SUBJECT, file.getName());
         try {
             startActivity(Intent.createChooser(send, "Partager la sauvegarde"));
