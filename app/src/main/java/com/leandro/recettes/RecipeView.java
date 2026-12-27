@@ -1877,6 +1877,51 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(countDoneAll);
+                TextView stepCharsAll = Ui.link(c, "Compter les caractères des étapes");
+                stepCharsAll.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        StringBuilder msg = new StringBuilder();
+                        int totalChars = 0;
+                        for (int i = 0; i < recipe.steps.size(); i++) {
+                            String step = recipe.steps.get(i);
+                            if (step.trim().length() == 0) continue;
+                            if (msg.length() > 0) msg.append("\n");
+                            msg.append("Étape ").append(i + 1).append(" : ").append(step.length())
+                                    .append(step.length() > 1 ? " caractères" : " caractère");
+                            totalChars += step.length();
+                        }
+                        if (msg.length() == 0) {
+                            Ui.message(c, "Caractères des étapes", "Aucune étape saisie dans cette recette.");
+                            return;
+                        }
+                        msg.append("\nTotal : ").append(totalChars).append(totalChars > 1 ? " caractères" : " caractère");
+                        Ui.message(c, "Caractères des étapes", msg.toString());
+                    }
+                });
+                content.addView(stepCharsAll);
+                TextView stepWordsAll = Ui.link(c, "Compter les mots des étapes");
+                stepWordsAll.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        StringBuilder msg = new StringBuilder();
+                        int totalWords = 0;
+                        for (int i = 0; i < recipe.steps.size(); i++) {
+                            String step = recipe.steps.get(i).trim();
+                            if (step.length() == 0) continue;
+                            int words = step.split("\\s+").length;
+                            if (msg.length() > 0) msg.append("\n");
+                            msg.append("Étape ").append(i + 1).append(" : ").append(words)
+                                    .append(words > 1 ? " mots" : " mot");
+                            totalWords += words;
+                        }
+                        if (msg.length() == 0) {
+                            Ui.message(c, "Mots des étapes", "Aucune étape saisie dans cette recette.");
+                            return;
+                        }
+                        msg.append("\nTotal : ").append(totalWords).append(totalWords > 1 ? " mots" : " mot");
+                        Ui.message(c, "Mots des étapes", msg.toString());
+                    }
+                });
+                content.addView(stepWordsAll);
             }
             TextView top = Ui.link(c, "Revenir en haut");
             top.setOnClickListener(new OnClickListener() {

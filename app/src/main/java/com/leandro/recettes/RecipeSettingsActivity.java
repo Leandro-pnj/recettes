@@ -269,6 +269,54 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(countCheckedLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        if (checkedIngredientsCount() > 0) {
+            TextView copyRemainingIngredientsLink = Ui.link(this, "Copier les ingrédients restants");
+            copyRemainingIngredientsLink.setTextColor(Ui.GREY);
+            copyRemainingIngredientsLink.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    String value = settingsRemainingIngredientsText();
+                    if (value.length() == 0) {
+                        Ui.message(RecipeSettingsActivity.this, "Tous les ingrédients sont cochés",
+                                "Aucun ingrédient restant dans cette recette.");
+                    } else {
+                        Ui.copy(RecipeSettingsActivity.this, value);
+                        Ui.message(RecipeSettingsActivity.this, "Ingrédients restants copiés",
+                                "Les ingrédients restants sont dans le presse-papiers.");
+                    }
+                }
+            });
+            content.addView(copyRemainingIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+            TextView copyCheckedIngredientsLink = Ui.link(this, "Copier les ingrédients cochés");
+            copyCheckedIngredientsLink.setTextColor(Ui.GREY);
+            copyCheckedIngredientsLink.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    String value = settingsCheckedIngredientsText();
+                    if (value.length() == 0) {
+                        Ui.message(RecipeSettingsActivity.this, "Aucun ingrédient coché",
+                                "Aucun ingrédient de cette recette n'est coché.");
+                    } else {
+                        Ui.copy(RecipeSettingsActivity.this, value);
+                        Ui.message(RecipeSettingsActivity.this, "Ingrédients cochés copiés",
+                                "Les ingrédients cochés sont dans le presse-papiers.");
+                    }
+                }
+            });
+            content.addView(copyCheckedIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+            TextView shareRemainingIngredientsLink = Ui.link(this, "Partager les ingrédients restants");
+            shareRemainingIngredientsLink.setTextColor(Ui.GREY);
+            shareRemainingIngredientsLink.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    String value = settingsRemainingIngredientsText();
+                    if (value.length() == 0) {
+                        Ui.message(RecipeSettingsActivity.this, "Tous les ingrédients sont cochés",
+                                "Aucun ingrédient restant dans cette recette.");
+                    } else {
+                        shareText(recipe.title + "\n\n" + value, "Partager les ingrédients restants");
+                    }
+                }
+            });
+            content.addView(shareRemainingIngredientsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        }
         TextView shareIngredientsLink = Ui.link(this, "Partager les ingrédients");
         shareIngredientsLink.setTextColor(Ui.GREY);
         shareIngredientsLink.setOnClickListener(new View.OnClickListener() {
@@ -598,6 +646,60 @@ public class RecipeSettingsActivity extends Screen {
             summary.append("Catégorie : ").append(r.category);
         }
         return summary.toString();
+    }
+
+    private String settingsCheckedIngredientsText() {
+        String raw = getSharedPreferences("coches", MODE_PRIVATE).getString(recipe.id, "");
+        if (raw.length() == 0) return "";
+        JSONArray a;
+        try {
+            a = new JSONArray(raw);
+        } catch (Exception e) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            for (int j = 0; j < a.length(); j++) {
+                if (s.equals(a.optString(j, ""))) {
+                    if (text.length() > 0) text.append("\n");
+                    text.append("- ").append(s);
+                    break;
+                }
+            }
+        }
+        return text.toString();
+    }
+
+    private String settingsRemainingIngredientsText() {
+        String raw = getSharedPreferences("coches", MODE_PRIVATE).getString(recipe.id, "");
+        JSONArray a = null;
+        if (raw.length() > 0) {
+            try {
+                a = new JSONArray(raw);
+            } catch (Exception e) {
+                a = null;
+            }
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < recipe.ingredients.size(); i++) {
+            String s = recipe.ingredients.get(i);
+            if (s.endsWith(":")) continue;
+            boolean isChecked = false;
+            if (a != null) {
+                for (int j = 0; j < a.length(); j++) {
+                    if (s.equals(a.optString(j, ""))) {
+                        isChecked = true;
+                        break;
+                    }
+                }
+            }
+            if (isChecked) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append("- ").append(s);
+        }
+        return text.toString();
     }
 
     private String settingsIngredientsText() {
