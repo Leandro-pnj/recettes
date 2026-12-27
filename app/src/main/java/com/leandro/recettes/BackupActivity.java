@@ -235,6 +235,20 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportVideo, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportNoVideo = Ui.button(this, "Exporter les recettes sans lien vidéo", false);
+        exportNoVideo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportWithoutVideo();
+            }
+        });
+        content.addView(exportNoVideo, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportCategorized = Ui.button(this, "Exporter les recettes classées", false);
+        exportCategorized.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportCategorizedRecipes();
+            }
+        });
+        content.addView(exportCategorized, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -428,6 +442,7 @@ public class BackupActivity extends Screen {
         int favoriteCount = 0;
         int noteCount = 0;
         int videoCount = 0;
+        int categoryCount = 0;
         int noStepCount = 0;
         int noIngredientCount = 0;
         int doneCount = 0;
@@ -440,6 +455,7 @@ public class BackupActivity extends Screen {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
             if (r.link != null && r.link.trim().length() > 0) videoCount++;
+            if (r.category != null && r.category.trim().length() > 0) categoryCount++;
             if (r.steps.isEmpty()) noStepCount++;
             if (r.ingredients.isEmpty()) noIngredientCount++;
             if (allStepsDone(r)) doneCount++;
@@ -468,6 +484,9 @@ public class BackupActivity extends Screen {
         }
         if (videoCount > 0) {
             appLine += "  ·  " + videoCount + " avec vidéo";
+        }
+        if (categoryCount > 0) {
+            appLine += "  ·  " + categoryCount + " classées";
         }
         if (creators.size() > 0) {
             appLine += "  ·  " + creators.size() + (creators.size() > 1 ? " créateurs" : " créateur");
@@ -904,6 +923,28 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-video-", "avec lien vidéo", "Aucune recette avec lien vidéo",
                 "Aucune recette n'a de lien de vidéo.", chosen);
+    }
+
+    private void exportWithoutVideo() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.link == null || r.link.trim().length() == 0) chosen.add(r);
+        }
+        exportSubset("Recettes-sans-video-", "sans lien vidéo", "Aucune recette sans lien vidéo",
+                "Toutes les recettes ont un lien de vidéo.", chosen);
+    }
+
+    private void exportCategorizedRecipes() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.category != null && r.category.trim().length() > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-classees-", "classée(s)", "Aucune recette classée",
+                "Aucune recette n'a de catégorie.", chosen);
     }
 
     private ArrayList<String> doneStepTexts(Recipe r) {

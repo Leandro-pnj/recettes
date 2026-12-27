@@ -720,6 +720,8 @@ public class AddActivity extends Screen {
         text.append(noPhoto).append(" sans photo").append("\n");
         text.append(notes).append(" avec note").append("\n");
         text.append(videos).append(" avec lien vidéo").append("\n");
+        int classified = all.size() - none;
+        text.append(classified > 0 ? classified + " classées (avec catégorie)" : "Aucune classée").append("\n");
         text.append(quick).append(" rapides (30 min ou moins)").append("\n");
         text.append(noStep).append(" sans étape").append("\n");
         text.append(noCreator).append(" sans créateur").append("\n");
