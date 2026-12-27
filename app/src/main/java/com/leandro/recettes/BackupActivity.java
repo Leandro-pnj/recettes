@@ -228,6 +228,13 @@ public class BackupActivity extends Screen {
             }
         });
         content.addView(exportCooking, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        Button exportVideo = Ui.button(this, "Exporter les recettes avec lien vidéo", false);
+        exportVideo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportWithVideo();
+            }
+        });
+        content.addView(exportVideo, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         Button load = Ui.button(this, "Importer une sauvegarde", false);
         load.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -420,6 +427,7 @@ public class BackupActivity extends Screen {
         }
         int favoriteCount = 0;
         int noteCount = 0;
+        int videoCount = 0;
         int noStepCount = 0;
         int noIngredientCount = 0;
         int doneCount = 0;
@@ -431,6 +439,7 @@ public class BackupActivity extends Screen {
         for (Recipe r : all) {
             if (r.favorite) favoriteCount++;
             if (r.note != null && r.note.trim().length() > 0) noteCount++;
+            if (r.link != null && r.link.trim().length() > 0) videoCount++;
             if (r.steps.isEmpty()) noStepCount++;
             if (r.ingredients.isEmpty()) noIngredientCount++;
             if (allStepsDone(r)) doneCount++;
@@ -456,6 +465,9 @@ public class BackupActivity extends Screen {
         }
         if (noteCount > 0) {
             appLine += "  ·  " + noteCount + " avec note";
+        }
+        if (videoCount > 0) {
+            appLine += "  ·  " + videoCount + " avec vidéo";
         }
         if (creators.size() > 0) {
             appLine += "  ·  " + creators.size() + (creators.size() > 1 ? " créateurs" : " créateur");
@@ -881,6 +893,17 @@ public class BackupActivity extends Screen {
         }
         exportSubset("Recettes-cuisson-", "avec temps de cuisson", "Aucune recette avec cuisson",
                 "Aucune recette n'a de temps de cuisson renseigné.", chosen);
+    }
+
+    private void exportWithVideo() {
+        List<Recipe> all = Store.all(this);
+        List<Recipe> chosen = new ArrayList<Recipe>();
+        for (int i = 0; i < all.size(); i++) {
+            Recipe r = all.get(i);
+            if (r.link != null && r.link.trim().length() > 0) chosen.add(r);
+        }
+        exportSubset("Recettes-video-", "avec lien vidéo", "Aucune recette avec lien vidéo",
+                "Aucune recette n'a de lien de vidéo.", chosen);
     }
 
     private ArrayList<String> doneStepTexts(Recipe r) {

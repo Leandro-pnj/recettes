@@ -283,6 +283,22 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(resetTimes, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetLinks = Ui.link(this, "Réinitialiser les liens vidéo");
+        resetLinks.setTextColor(Ui.GREY);
+        resetLinks.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetLinks();
+            }
+        });
+        content.addView(resetLinks, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
+        TextView resetPhotos = Ui.link(this, "Réinitialiser les photos");
+        resetPhotos.setTextColor(Ui.GREY);
+        resetPhotos.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmResetPhotos();
+            }
+        });
+        content.addView(resetPhotos, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
     }
 
     private void confirmResetPortions() {
@@ -335,6 +351,62 @@ public class AddActivity extends Screen {
                             Ui.message(AddActivity.this, "Temps réinitialisés",
                                     changed + (changed > 1 ? " recettes n'ont plus de temps."
                                             : " recette n'a plus de temps."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmResetLinks() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les liens vidéo ?")
+                .setMessage("Le lien vidéo de toutes les recettes sera effacé.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.link != null && r.link.trim().length() > 0) {
+                                r.link = "";
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucun lien", "Aucune recette n'a de lien vidéo.");
+                        } else {
+                            Ui.message(AddActivity.this, "Liens réinitialisés",
+                                    changed + (changed > 1 ? " recettes n'ont plus de lien."
+                                            : " recette n'a plus de lien."));
+                        }
+                    }
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void confirmResetPhotos() {
+        new AlertDialog.Builder(this)
+                .setTitle("Réinitialiser les photos ?")
+                .setMessage("La photo de toutes les recettes sera retirée.")
+                .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        int changed = 0;
+                        List<Recipe> all = Store.all(AddActivity.this);
+                        for (int i = 0; i < all.size(); i++) {
+                            Recipe r = Store.get(AddActivity.this, all.get(i).id);
+                            if (r != null && r.photo != null && r.photo.trim().length() > 0) {
+                                r.photo = "";
+                                if (Store.save(AddActivity.this, r)) changed++;
+                            }
+                        }
+                        if (changed == 0) {
+                            Ui.message(AddActivity.this, "Aucune photo", "Aucune recette n'a de photo.");
+                        } else {
+                            Ui.message(AddActivity.this, "Photos retirées",
+                                    changed + (changed > 1 ? " recettes n'ont plus de photo."
+                                            : " recette n'a plus de photo."));
                         }
                     }
                 })
@@ -567,6 +639,7 @@ public class AddActivity extends Screen {
         int photos = 0;
         int noPhoto = 0;
         int notes = 0;
+        int videos = 0;
         int quick = 0;
         int ingTotal = 0;
         int stepTotal = 0;
@@ -587,6 +660,7 @@ public class AddActivity extends Screen {
             if (r.photo != null && r.photo.length() > 0) photos++;
             else noPhoto++;
             if (r.note != null && r.note.trim().length() > 0) notes++;
+            if (r.link != null && r.link.trim().length() > 0) videos++;
             int time = r.prepMinutes + r.cookMinutes;
             if (time > 0 && time <= 30) quick++;
             if (time > 0) {
@@ -645,6 +719,7 @@ public class AddActivity extends Screen {
         text.append(photos).append(photos > 1 ? " avec photo" : " avec photo").append("\n");
         text.append(noPhoto).append(" sans photo").append("\n");
         text.append(notes).append(" avec note").append("\n");
+        text.append(videos).append(" avec lien vidéo").append("\n");
         text.append(quick).append(" rapides (30 min ou moins)").append("\n");
         text.append(noStep).append(" sans étape").append("\n");
         text.append(noCreator).append(" sans créateur").append("\n");
