@@ -523,6 +523,27 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(longIngredientsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView quantityIngredientsCountLink = Ui.link(this, "Compter les ingrédients avec une quantité");
+        quantityIngredientsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientsWithQuantity();
+            }
+        });
+        content.addView(quantityIngredientsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView ingredientWordsLink = Ui.link(this, "Compter les mots des ingrédients");
+        ingredientWordsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientWords();
+            }
+        });
+        content.addView(ingredientWordsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView ingredientCharsLink = Ui.link(this, "Compter les caractères des ingrédients");
+        ingredientCharsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientCharacters();
+            }
+        });
+        content.addView(ingredientCharsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView uppercaseIngredientsLink = Ui.link(this, "Ingrédients écrits en majuscules");
         uppercaseIngredientsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -676,6 +697,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stepsUppercaseCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsFinalDotCountLink = Ui.link(this, "Compter les étapes qui finissent par un point");
+        stepsFinalDotCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepsWithFinalDot();
+            }
+        });
+        content.addView(stepsFinalDotCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsLowercaseCountLink = Ui.link(this, "Compter les étapes qui commencent par une minuscule");
+        stepsLowercaseCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepsStartingLowercase();
+            }
+        });
+        content.addView(stepsLowercaseCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView duplicateStepsLink = Ui.link(this, "Étapes en double");
         duplicateStepsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2977,6 +3012,144 @@ public class EditActivity extends Screen {
         }
         Ui.message(this, "Ingrédients sans quantité", missing + (missing > 1 ? " ingrédients sans quantité sur "
                 : " ingrédient sans quantité sur ") + total + (total > 1 ? " ingrédients." : " ingrédient."));
+    }
+
+    private void countIngredientsWithQuantity() {
+        if (ingredients == null) return;
+        int total = 0;
+        int withQuantity = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            total++;
+            char ch = s.charAt(0);
+            if (ch >= '0' && ch <= '9') withQuantity++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        if (withQuantity == 0) {
+            Ui.message(this, "Ingrédients avec une quantité",
+                    "Aucun ingrédient ne commence par un nombre sur " + total
+                            + (total > 1 ? " ingrédients." : " ingrédient."));
+            return;
+        }
+        Ui.message(this, "Ingrédients avec une quantité", withQuantity + (withQuantity > 1 ? " ingrédients ont une quantité sur "
+                : " ingrédient a une quantité sur ") + total + (total > 1 ? " ingrédients." : " ingrédient."));
+    }
+
+    private void countIngredientWords() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        int total = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            n++;
+            int words = s.split("\\s+").length;
+            total += words;
+            items.add("- Ingrédient " + n + " : " + words + (words > 1 ? " mots" : " mot"));
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucun ingrédient", "La recette n'a aucun ingrédient.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        sb.append("\n\nTotal : ").append(total).append(total > 1 ? " mots" : " mot");
+        new AlertDialog.Builder(this)
+                .setTitle("Mots des ingrédients")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void countIngredientCharacters() {
+        if (ingredients == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        int total = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            n++;
+            total += s.length();
+            items.add("- Ingrédient " + n + " : " + s.length() + (s.length() > 1 ? " caractères" : " caractère"));
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Aucun ingrédient", "La recette n'a aucun ingrédient.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        sb.append("\n\nTotal : ").append(total).append(total > 1 ? " caractères" : " caractère");
+        new AlertDialog.Builder(this)
+                .setTitle("Caractères des ingrédients")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void countStepsWithFinalDot() {
+        if (steps == null) return;
+        int total = 0;
+        int withDot = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            char last = s.charAt(s.length() - 1);
+            if (last == '.' || last == '!' || last == '?' || last == '…') withDot++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        if (withDot == 0) {
+            Ui.message(this, "Étapes avec un point final", "Aucune étape ne se termine par un point sur " + total
+                    + (total > 1 ? " étapes." : " étape."));
+            return;
+        }
+        Ui.message(this, "Étapes avec un point final", withDot + (withDot > 1 ? " étapes se terminent par un point sur "
+                : " étape se termine par un point sur ") + total + (total > 1 ? " étapes." : " étape."));
+    }
+
+    private void countStepsStartingLowercase() {
+        if (steps == null) return;
+        int total = 0;
+        int lower = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            char first = s.charAt(0);
+            if (Character.isLetter(first) && Character.isLowerCase(first)) lower++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        if (lower == 0) {
+            Ui.message(this, "Étapes en minuscule",
+                    "Toutes les étapes commencent par une majuscule sur " + total
+                            + (total > 1 ? " étapes." : " étape."));
+            return;
+        }
+        Ui.message(this, "Étapes en minuscule", lower + (lower > 1 ? " étapes commencent par une minuscule sur "
+                : " étape commence par une minuscule sur ") + total + (total > 1 ? " étapes." : " étape."));
     }
 
     private void countIngredientSections() {
