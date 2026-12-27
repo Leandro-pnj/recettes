@@ -264,6 +264,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(reuseCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView capitalizeCreatorLink = Ui.link(this, "Majuscule au début du créateur");
+        capitalizeCreatorLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                capitalizeCreatorField();
+            }
+        });
+        content.addView(capitalizeCreatorLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView creatorLengthLink = Ui.link(this, "Créateur très long");
+        creatorLengthLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                checkCreatorLength();
+            }
+        });
+        content.addView(creatorLengthLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Lien de la vidéo");
         videoLink = Ui.field(this, "https://... (facultatif)", false);
@@ -606,6 +620,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(stepsLowercaseLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsUppercaseLink = Ui.link(this, "Étapes qui commencent par une majuscule");
+        stepsUppercaseLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showStepsStartingUppercase();
+            }
+        });
+        content.addView(stepsUppercaseLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView stepsUppercaseCountLink = Ui.link(this, "Compter les étapes qui commencent par une majuscule");
+        stepsUppercaseCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countStepsStartingUppercase();
+            }
+        });
+        content.addView(stepsUppercaseCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView duplicateStepsLink = Ui.link(this, "Étapes en double");
         duplicateStepsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -740,6 +768,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(noteCharsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView capitalizeNoteLink = Ui.link(this, "Majuscule au début de la note");
+        capitalizeNoteLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                capitalizeNoteField();
+            }
+        });
+        content.addView(capitalizeNoteLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(noteWords, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         category = recipe.category == null ? "" : recipe.category;
@@ -2637,6 +2672,105 @@ public class EditActivity extends Screen {
         }
         title.setText(after);
         Toast.makeText(this, "Titre corrigé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void capitalizeCreatorField() {
+        if (creator == null) return;
+        String before = creator.getText().toString();
+        if (before.trim().length() == 0) {
+            Toast.makeText(this, "Créateur vide", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String after = capitalizeFirst(before);
+        if (after.equals(before)) {
+            Toast.makeText(this, "Créateur déjà corrigé", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        creator.setText(after);
+        Toast.makeText(this, "Créateur corrigé", Toast.LENGTH_SHORT).show();
+    }
+
+    private void checkCreatorLength() {
+        if (creator == null) return;
+        String value = creator.getText().toString().trim();
+        if (value.length() == 0) {
+            Ui.message(this, "Créateur vide", "Aucun créateur saisi.");
+            return;
+        }
+        if (value.length() > 50) {
+            Ui.message(this, "Créateur très long", "Le créateur comporte " + value.length()
+                    + " caractères, ce qui dépasse 50 caractères.");
+        } else {
+            Ui.message(this, "Créateur très long", "Le créateur comporte " + value.length()
+                    + (value.length() > 1 ? " caractères" : " caractère")
+                    + ", ce qui est de longueur raisonnable.");
+        }
+    }
+
+    private void capitalizeNoteField() {
+        if (note == null) return;
+        String before = note.getText().toString();
+        if (before.trim().length() == 0) {
+            Toast.makeText(this, "Note vide", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String after = capitalizeFirst(before);
+        if (after.equals(before)) {
+            Toast.makeText(this, "Note déjà corrigée", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        note.setText(after);
+        Toast.makeText(this, "Note corrigée", Toast.LENGTH_SHORT).show();
+    }
+
+    private void showStepsStartingUppercase() {
+        if (steps == null) return;
+        ArrayList<String> items = new ArrayList<String>();
+        int n = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            n++;
+            char first = s.charAt(0);
+            if (!Character.isLetter(first) || !Character.isUpperCase(first)) continue;
+            String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
+            items.add("- Étape " + n + " : " + shortText);
+        }
+        if (items.isEmpty()) {
+            Ui.message(this, "Étapes en minuscule", "Aucune étape ne commence par une majuscule.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(items.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Étapes qui commencent par une majuscule")
+                .setMessage(sb.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void countStepsStartingUppercase() {
+        if (steps == null) return;
+        int total = 0;
+        int upper = 0;
+        for (int i = 0; i < steps.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0) continue;
+            total++;
+            char first = s.charAt(0);
+            if (Character.isLetter(first) && Character.isUpperCase(first)) upper++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucune étape", "Cette recette n'a aucune étape.");
+            return;
+        }
+        Ui.message(this, "Étapes en majuscule", upper + (upper > 1 ? " étapes commencent par une majuscule sur "
+                : " étape commence par une majuscule sur ") + total + (total > 1 ? " étapes." : " étape."));
     }
 
     private void frenchDecimals() {
