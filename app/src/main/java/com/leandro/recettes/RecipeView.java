@@ -2210,6 +2210,62 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(copyDetailsStep);
+                TextView stepChars = Ui.link(c, "Compter les caractères de l'étape");
+                stepChars.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        int chars = step.length();
+                        Toast.makeText(c, chars + (chars > 1 ? " caractères" : " caractère"), Toast.LENGTH_SHORT).show();
+                    }
+                });
+                content.addView(stepChars);
+                TextView stepLines = Ui.link(c, "Compter les lignes de l'étape");
+                stepLines.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        int lines = step.split("\\r?\\n").length;
+                        Toast.makeText(c, lines + (lines > 1 ? " lignes" : " ligne"), Toast.LENGTH_SHORT).show();
+                    }
+                });
+                content.addView(stepLines);
+                TextView viewDetailsStep = Ui.link(c, "Voir les détails");
+                viewDetailsStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        String details = detailsLine();
+                        if (details.length() == 0) {
+                            Toast.makeText(c, "Aucun détail", Toast.LENGTH_SHORT).show();
+                        } else {
+                            new AlertDialog.Builder(c)
+                                    .setTitle("Détails")
+                                    .setMessage(details)
+                                    .setPositiveButton("Fermer", null)
+                                    .show();
+                        }
+                    }
+                });
+                content.addView(viewDetailsStep);
+                TextView shareDetailsStep = Ui.link(c, "Partager les détails");
+                shareDetailsStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        String details = detailsLine();
+                        if (details.length() == 0) {
+                            Toast.makeText(c, "Aucun détail", Toast.LENGTH_SHORT).show();
+                        } else {
+                            shareText(recipe.title + "\n\n" + details, "Partager les détails");
+                        }
+                    }
+                });
+                content.addView(shareDetailsStep);
+                TextView readDetailsStep = Ui.link(c, "Lire les détails à voix haute");
+                readDetailsStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        String details = detailsLine();
+                        if (details.length() == 0) {
+                            Toast.makeText(c, "Aucun détail", Toast.LENGTH_SHORT).show();
+                        } else {
+                            toggleSpeak(details, "Lire les détails à voix haute");
+                        }
+                    }
+                });
+                content.addView(readDetailsStep);
                 if (page < total) {
                     TextView lastStep = Ui.link(c, "Dernière étape");
                     lastStep.setOnClickListener(new OnClickListener() {
