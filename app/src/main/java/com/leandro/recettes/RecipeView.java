@@ -427,7 +427,7 @@ final class RecipeView extends LinearLayout {
     private String doneShortSuffix() {
         if (doneSteps.isEmpty()) return "";
         int count = doneSteps.size();
-        return "  ·  " + count + (count > 1 ? " faites" : " faite");
+        return ", " + count + (count > 1 ? " faites" : " faite");
     }
 
     private String detailsLine() {
@@ -517,7 +517,7 @@ final class RecipeView extends LinearLayout {
     }
 
     private static void appendMeta(StringBuilder sb, String part) {
-        if (sb.length() > 0) sb.append("  ·  ");
+        if (sb.length() > 0) sb.append(", ");
         sb.append(part);
     }
 
@@ -1231,8 +1231,8 @@ final class RecipeView extends LinearLayout {
 
     private String timerLabelText(long left) {
         String value = "Minuteur : " + clock(left);
-        if (timerPaused) return value + "  (en pause)";
-        return value + "  ·  fin " + endClock(left);
+        if (timerPaused) return value + ", en pause";
+        return value + ", fin " + endClock(left);
     }
 
     private static String endClock(long left) {
@@ -1963,7 +1963,7 @@ final class RecipeView extends LinearLayout {
                 final int suggested = stepMinutes(step);
                 if (suggested > 0) {
                     TextView suggestedTimer = Ui.link(c,
-                            "Minuteur : " + suggested + " min (d'après l'étape)");
+                            "Minuteur : " + suggested + " min, d'après l'étape");
                     suggestedTimer.setOnClickListener(new OnClickListener() {
                         public void onClick(View v) {
                             startTimer(suggested);
@@ -2620,7 +2620,7 @@ final class RecipeView extends LinearLayout {
         }
         String value;
         if (total == 0) value = "Ingrédients";
-        else value = "Ingrédients (" + done + "/" + total + ") · " + (done * 100 / total) + " %";
+        else value = "Ingrédients " + done + " sur " + total + " · " + (done * 100 / total) + " %";
         if (sections > 0) value += " · " + sections + (sections > 1 ? " sections" : " section");
         return value;
     }

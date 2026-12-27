@@ -227,7 +227,7 @@ public class EditActivity extends Screen {
         content.addView(favoriteBox, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         heading("Créateur");
-        creator = Ui.field(this, "Nom du créateur (facultatif)", false);
+        creator = Ui.field(this, "Nom du créateur, facultatif", false);
         creator.setText(recipe.creator);
         content.addView(creator, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         TextView creators = Ui.link(this, "Créateurs");
@@ -289,7 +289,7 @@ public class EditActivity extends Screen {
         content.addView(creatorLengthLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Lien de la vidéo");
-        videoLink = Ui.field(this, "https://... (facultatif)", false);
+        videoLink = Ui.field(this, "Lien de la vidéo, facultatif", false);
         videoLink.setText(recipe.link);
         content.addView(videoLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         TextView copyVideoLink = Ui.link(this, "Copier le lien");
@@ -793,7 +793,7 @@ public class EditActivity extends Screen {
         updateCounts();
 
         heading("Note");
-        note = Ui.field(this, "Astuce ou souvenir (facultatif)", true);
+        note = Ui.field(this, "Astuce ou souvenir, facultatif", true);
         note.setText(recipe.note);
         content.addView(note, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         final TextView clearNote = Ui.link(this, "Effacer la note");
@@ -882,8 +882,8 @@ public class EditActivity extends Screen {
         LinearLayout numbers = Ui.row(this);
         content.addView(numbers, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
         servings = numberField(numbers, "Portions", recipe.servings > 0 ? String.valueOf(recipe.servings) : "");
-        prepMinutes = numberField(numbers, "Préparation (min)", recipe.prepMinutes > 0 ? String.valueOf(recipe.prepMinutes) : "");
-        cookMinutes = numberField(numbers, "Cuisson (min)", recipe.cookMinutes > 0 ? String.valueOf(recipe.cookMinutes) : "");
+        prepMinutes = numberField(numbers, "Préparation en minutes", recipe.prepMinutes > 0 ? String.valueOf(recipe.prepMinutes) : "");
+        cookMinutes = numberField(numbers, "Cuisson en minutes", recipe.cookMinutes > 0 ? String.valueOf(recipe.cookMinutes) : "");
         categoryValue = Ui.link(this, categoryText());
         categoryValue.setTextColor(Ui.INK);
         categoryValue.setOnClickListener(new View.OnClickListener() {
@@ -943,10 +943,10 @@ public class EditActivity extends Screen {
         }
         if (t.length() > 80) {
             Ui.message(this, "Titre très long",
-                    "Le titre fait " + t.length() + " caractères (plus de 80) : il est très long.");
+                    "Le titre fait " + t.length() + " caractères, au-delà de 80. Il est très long.");
         } else {
             Ui.message(this, "Titre raisonnable",
-                    "Le titre fait " + t.length() + " caractères : longueur raisonnable.");
+                    "Le titre fait " + t.length() + " caractères. La longueur est raisonnable.");
         }
     }
 
@@ -954,7 +954,7 @@ public class EditActivity extends Screen {
         ArrayList<String> issues = new ArrayList<String>();
         String t = title.getText().toString().trim();
         if (t.length() == 0) issues.add("Le titre est vide.");
-        if (t.length() > 80) issues.add("Le titre est très long (" + t.length() + " caractères).");
+        if (t.length() > 80) issues.add("Le titre est très long, " + t.length() + " caractères.");
         ArrayList<String> ing = new ArrayList<String>();
         ArrayList<String> stp = new ArrayList<String>();
         read(ingredients, ing);
@@ -985,7 +985,7 @@ public class EditActivity extends Screen {
         }
         if (longSteps > 0) {
             issues.add(longSteps + (longSteps > 1 ? " étapes très longues" : " étape très longue")
-                    + " (plus de 300 caractères).");
+                    + ", plus de 300 caractères.");
         }
         if (noQty > 0) {
             issues.add(noQty + (noQty > 1 ? " ingrédients sans quantité." : " ingrédient sans quantité."));
@@ -1187,12 +1187,12 @@ public class EditActivity extends Screen {
         if (inLink > 0) sb.append("Lien : ").append(inLink).append("\n");
         if (inNote > 0) sb.append("Note : ").append(inNote).append("\n");
         if (inIngredients > 0) {
-            sb.append("Ingrédients : ").append(inIngredients).append(" (dans ").append(inIngLines)
-                    .append(inIngLines > 1 ? " lignes)" : " ligne)").append("\n");
+            sb.append("Ingrédients : ").append(inIngredients).append(", dans ").append(inIngLines)
+                    .append(inIngLines > 1 ? " lignes" : " ligne").append("\n");
         }
         if (inSteps > 0) {
-            sb.append("Étapes : ").append(inSteps).append(" (dans ").append(inStepLines)
-                    .append(inStepLines > 1 ? " lignes)" : " ligne)");
+            sb.append("Étapes : ").append(inSteps).append(", dans ").append(inStepLines)
+                    .append(inStepLines > 1 ? " lignes" : " ligne");
         }
         Ui.message(this, "Rechercher un mot", sb.toString().trim());
     }
@@ -1244,8 +1244,8 @@ public class EditActivity extends Screen {
         sb.append("Note : ").append(wordCount(nt)).append("\n\n");
         if (longest.length() > 0) {
             String preview = longest.length() > 60 ? longest.substring(0, 60) + "…" : longest;
-            sb.append("Ligne la plus longue : ").append(longest.length()).append(" caractères (")
-                    .append(longestWhere).append(")\n").append(preview);
+            sb.append("Ligne la plus longue : ").append(longest.length()).append(" caractères, ")
+                    .append(longestWhere).append("\n").append(preview);
         }
         Ui.message(this, "Compter les mots", sb.toString().trim());
     }
@@ -1562,7 +1562,7 @@ public class EditActivity extends Screen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < dups.size(); i++) {
             if (sb.length() > 0) sb.append("\n");
-            sb.append("- ").append(dups.get(i)).append("  (x").append(counts.get(i)).append(")");
+            sb.append("- ").append(dups.get(i)).append(", ").append(counts.get(i)).append(" fois");
         }
         new AlertDialog.Builder(this)
                 .setTitle("Ingrédients en double")
@@ -2297,7 +2297,7 @@ public class EditActivity extends Screen {
                 seen.add(key);
                 String shortText = texts.get(i).length() > 60 ? texts.get(i).substring(0, 60) + "…" : texts.get(i);
                 if (sb.length() > 0) sb.append("\n");
-                sb.append("- ").append(shortText).append(" (").append(count).append(" fois)");
+                sb.append("- ").append(shortText).append(", ").append(count).append(" fois");
             }
         }
         if (seen.isEmpty()) {
@@ -2475,7 +2475,7 @@ public class EditActivity extends Screen {
             String s = ((EditText) ((LinearLayout) steps.getChildAt(i)).getChildAt(0))
                     .getText().toString().trim();
             if (s.length() == 0 || s.length() > 25) continue;
-            items.add("- Étape " + (i + 1) + " (" + s.length() + " caractères) : " + s);
+            items.add("- Étape " + (i + 1) + ", " + s.length() + " caractères. " + s);
         }
         if (items.isEmpty()) {
             Ui.message(this, "Aucune étape très courte",
@@ -3193,9 +3193,9 @@ public class EditActivity extends Screen {
             if (rowText(steps.getChildAt(i)).trim().length() > 0) filled++;
         }
         Ui.message(this, "Lignes modifiables", total + (total > 1 ? " lignes modifiables" : " ligne modifiable")
-                + " dont " + filled + (filled > 1 ? " remplies" : " remplie")
-                + " (" + ing + (ing > 1 ? " ingrédients" : " ingrédient") + " et "
-                + st + (st > 1 ? " étapes" : " étape") + ").");
+                + ", dont " + filled + (filled > 1 ? " remplies" : " remplie") + ".\n"
+                + ing + (ing > 1 ? " ingrédients" : " ingrédient") + " et "
+                + st + (st > 1 ? " étapes" : " étape") + ".");
     }
 
     private void frenchDecimals() {
@@ -3294,7 +3294,7 @@ public class EditActivity extends Screen {
             n++;
             if (s.endsWith(":") || s.length() <= 100) continue;
             String shortText = s.length() > 60 ? s.substring(0, 60) + "…" : s;
-            items.add("- Ingrédient " + n + " (" + s.length() + " caractères) : " + shortText);
+            items.add("- Ingrédient " + n + ", " + s.length() + " caractères. " + shortText);
         }
         if (items.isEmpty()) {
             Ui.message(this, "Aucun ingrédient très long", "Aucun ingrédient ne dépasse 100 caractères.");
@@ -3551,12 +3551,12 @@ public class EditActivity extends Screen {
         int st = steps == null ? 0 : steps.getChildCount();
         int empty = countEmpty(ingredients) + countEmpty(steps);
         String label = ing + (ing > 1 ? " ingrédients" : " ingrédient")
-                + "  ·  " + st + (st > 1 ? " étapes" : " étape");
-        if (empty > 0) label += "  ·  " + empty + (empty > 1 ? " lignes vides" : " ligne vide");
+                + ", " + st + (st > 1 ? " étapes" : " étape");
+        if (empty > 0) label += ", " + empty + (empty > 1 ? " lignes vides" : " ligne vide");
         int sections = countSections(ingredients);
-        if (sections > 0) label += "  ·  " + sections + (sections > 1 ? " sections" : " section");
+        if (sections > 0) label += ", " + sections + (sections > 1 ? " sections" : " section");
         int dups = duplicatesCount();
-        if (dups > 0) label += "  ·  " + dups + (dups > 1 ? " doublons" : " doublon");
+        if (dups > 0) label += ", " + dups + (dups > 1 ? " doublons" : " doublon");
         countsLabel.setText(label);
     }
 

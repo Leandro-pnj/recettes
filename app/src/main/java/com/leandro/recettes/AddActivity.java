@@ -85,29 +85,7 @@ public class AddActivity extends Screen {
         build("Ajouter une recette");
         List<Recipe> all = Store.all(this);
         int total = all.size();
-        int favorites = 0;
-        int notes = 0;
-        int photos = 0;
-        int noCategory = 0;
-        for (int i = 0; i < all.size(); i++) {
-            if (all.get(i).favorite) favorites++;
-            if (all.get(i).note != null && all.get(i).note.trim().length() > 0) notes++;
-            if (all.get(i).photo != null && all.get(i).photo.length() > 0) photos++;
-            if (all.get(i).category == null || all.get(i).category.length() == 0) noCategory++;
-        }
         String countLine = total + (total > 1 ? " recettes enregistrées" : " recette enregistrée");
-        if (favorites > 0) {
-            countLine += "  ·  " + favorites + (favorites > 1 ? " favorites" : " favorite");
-        }
-        if (notes > 0) {
-            countLine += "  ·  " + notes + " avec note";
-        }
-        if (photos > 0) {
-            countLine += "  ·  " + photos + " avec photo";
-        }
-        if (noCategory > 0) {
-            countLine += "  ·  " + noCategory + " sans catégorie";
-        }
         content.addView(Ui.text(this, countLine, 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         content.addView(Ui.text(this, freeSpaceText(), 16, Ui.GREY),
@@ -175,16 +153,6 @@ public class AddActivity extends Screen {
             }
         });
         content.addView(screen, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
-        final TextView columns = Ui.link(this, columnsText());
-        columns.setTextColor(Ui.GREY);
-        columns.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                boolean value = !getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("colonnes3", false);
-                getSharedPreferences("accueil", MODE_PRIVATE).edit().putBoolean("colonnes3", value).apply();
-                columns.setText(columnsText());
-            }
-        });
-        content.addView(columns, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
         final TextView ringtone = Ui.link(this, ringtoneText());
         ringtone.setTextColor(Ui.GREY);
         ringtone.setOnClickListener(new View.OnClickListener() {
@@ -199,7 +167,7 @@ public class AddActivity extends Screen {
         resetDisplay.setTextColor(Ui.GREY);
         resetDisplay.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                confirmResetDisplay(screen, columns);
+                confirmResetDisplay(screen);
             }
         });
         content.addView(resetDisplay, Ui.lp(this, Ui.MATCH, Ui.WRAP, 12));
@@ -529,7 +497,7 @@ public class AddActivity extends Screen {
     private void confirmResetSort() {
         new AlertDialog.Builder(this)
                 .setTitle("Réinitialiser le tri ?")
-                .setMessage("L'accueil reprendra l'ordre par défaut : les plus récentes d'abord.")
+                .setMessage("L'accueil reprendra l'ordre par défaut, avec les plus récentes en premier.")
                 .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         getSharedPreferences("accueil", MODE_PRIVATE).edit().remove("tri").apply();
@@ -586,19 +554,17 @@ public class AddActivity extends Screen {
                 .show();
     }
 
-    private void confirmResetDisplay(final TextView screen, final TextView columns) {
+    private void confirmResetDisplay(final TextView screen) {
         new AlertDialog.Builder(this)
                 .setTitle("Réinitialiser les réglages d'affichage ?")
-                .setMessage("La taille du texte revient à Normal, l'écran allumé à oui et la grille à 2 colonnes en portrait.")
+                .setMessage("La taille du texte revient à Normal et l'écran reste allumé pendant une recette.")
                 .setPositiveButton("Réinitialiser", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         getSharedPreferences("accueil", MODE_PRIVATE).edit()
                                 .putInt("texte", 1)
                                 .putBoolean("ecran", true)
-                                .putBoolean("colonnes3", false)
                                 .apply();
                         screen.setText(screenText());
-                        columns.setText(columnsText());
                     }
                 })
                 .setNegativeButton("Annuler", null)
@@ -721,8 +687,8 @@ public class AddActivity extends Screen {
         text.append(notes).append(" avec note").append("\n");
         text.append(videos).append(" avec lien vidéo").append("\n");
         int classified = all.size() - none;
-        text.append(classified > 0 ? classified + " classées (avec catégorie)" : "Aucune classée").append("\n");
-        text.append(quick).append(" rapides (30 min ou moins)").append("\n");
+        text.append(classified > 0 ? classified + " classées par catégorie" : "Aucune classée").append("\n");
+        text.append(quick).append(" rapides, 30 min ou moins").append("\n");
         text.append(noStep).append(" sans étape").append("\n");
         text.append(noCreator).append(" sans créateur").append("\n");
         text.append(creatorNames.size()).append(creatorNames.size() > 1 ? " créateurs" : " créateur").append("\n");
@@ -743,7 +709,7 @@ public class AddActivity extends Screen {
             int ingAvg = Math.round((float) ingTotal / all.size());
             int stepAvg = Math.round((float) stepTotal / all.size());
             text.append("Moyenne : ").append(ingAvg).append(ingAvg > 1 ? " ingrédients" : " ingrédient")
-                    .append("  ·  ").append(stepAvg).append(stepAvg > 1 ? " étapes" : " étape")
+                    .append(", ").append(stepAvg).append(stepAvg > 1 ? " étapes" : " étape")
                     .append(" par recette").append("\n");
         }
         for (int j = 0; j < categories.length; j++) {
@@ -763,21 +729,15 @@ public class AddActivity extends Screen {
     private void showHelp() {
         new AlertDialog.Builder(this)
                 .setTitle("Aide")
-                .setMessage("Depuis TikTok : copiez le lien d'une vidéo dans TikTok (Partager puis Copier le lien), touchez « Depuis TikTok », collez le lien puis « Importer ». La recette est remplie si la légende contient les ingrédients et les étapes.\n\n"
-                        + "Coller un texte : copiez un texte qui contient la recette (par exemple un commentaire), touchez « Coller un texte », collez-le puis « Créer la recette ».\n\n"
-                        + "Écrire à la main : remplissez vous-même le titre, les ingrédients et les étapes. Chaque ligne peut être déplacée, dupliquée ou supprimée avec les petits boutons à sa droite.\n\n"
-                        + "Champs de la recette : dans l'écran de modification, « Créateur » note l'auteur de la recette (le @ du début est retiré), « Portions » le nombre de personnes, « Préparation » et « Cuisson » les durées en minutes, « Catégorie » classe la recette, et « Note » garde une astuce ou un souvenir. Tous sont facultatifs et enregistrés avec la recette.\n\n"
-                        + "Dans l'accueil, un appui long sur une recette permet de la modifier, la classer, la partager, la supprimer ou de régler ses options. Pensez à sauvegarder vos recettes de temps en temps.\n\n"
-                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP rangé dans Téléchargements, permet de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.\n\n"
-                        + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes (Petit, Normal, Grand, Très grand), « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette, « Colonnes en portrait » choisit 2 ou 3 colonnes sur l'accueil, et « Réinitialiser les réglages d'affichage » remet ces trois réglages à leur valeur de départ.\n\n"
-                        + "Accueil : le champ de recherche filtre les recettes sur le titre, le créateur, les ingrédients, les étapes, la note et la catégorie. Le bouton à côté change l'ordre de la grille (récentes, alphabétique, catégorie, créateur, temps, étapes, etc.). Les liens sous la recherche filtrent la grille : Favoris, Rapides (30 minutes ou moins), Photo, Note, Longues (plus d'une heure), Créateur, Catégorie et Récentes ; « Effacer » retire tous les filtres. Le lien « Reprendre » rouvre la dernière recette consultée et « Recette du jour » en ouvre une choisie selon la date.")
+                .setMessage("Depuis TikTok : copiez le lien d'une vidéo dans TikTok avec Partager puis Copier le lien. Touchez ensuite « Depuis TikTok », collez le lien puis « Importer ». La recette est remplie si la légende contient les ingrédients et les étapes.\n\n"
+                        + "Coller un texte : copiez un texte qui contient la recette, par exemple un commentaire. Touchez « Coller un texte », collez le texte puis « Créer la recette ».\n\n"
+                        + "Écrire à la main : remplissez le titre, les ingrédients et les étapes. Chaque ligne peut être déplacée, dupliquée ou supprimée avec les boutons à sa droite.\n\n"
+                        + "Champs de la recette : dans l'écran de modification, « Créateur » indique l'auteur de la recette et le @ du début est retiré. « Portions » indique le nombre de personnes. « Préparation » et « Cuisson » se notent en minutes. « Catégorie » classe la recette et « Note » garde une astuce ou un souvenir. Tous ces champs sont facultatifs.\n\n"
+                        + "Accueil : le champ de recherche filtre les recettes sur le titre, le créateur, les ingrédients, les étapes, la note et la catégorie. « Trier » choisit l'ordre de la liste. « Filtres » ouvre les filtres, la recette du jour, une recette au hasard et le partage de la liste. Un appui long sur une recette ouvre ses options.\n\n"
+                        + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes. « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette. « Réinitialiser les réglages d'affichage » remet ces deux réglages à leur valeur de départ.\n\n"
+                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP enregistré dans Téléchargements. Il permet aussi de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.")
                 .setPositiveButton("Fermer", null)
                 .show();
-    }
-
-    private String columnsText() {
-        boolean three = getSharedPreferences("accueil", MODE_PRIVATE).getBoolean("colonnes3", false);
-        return "Colonnes en portrait : " + (three ? "3" : "2");
     }
 
     private String screenText() {
@@ -852,7 +812,7 @@ public class AddActivity extends Screen {
                 final String link = TikTok.extractLink(input.getText().toString());
                 if (link == null) {
                     Ui.message(AddActivity.this, "Lien non reconnu",
-                            "Dans TikTok : Partager, puis Copier le lien. Ensuite touchez Coller ici.");
+                            "Dans TikTok, touchez Partager puis Copier le lien. Revenez ici et touchez Coller.");
                     return;
                 }
                 go.setEnabled(false);
@@ -906,13 +866,13 @@ public class AddActivity extends Screen {
             complete = false;
         }
         if (complete) {
-            openEdit(r, photo.length() == 0 ? "La photo n'a pas pu être récupérée : vous pouvez en choisir une." : "");
+            openEdit(r, photo.length() == 0 ? "La photo n'a pas pu être récupérée. Vous pouvez en choisir une." : "");
             return;
         }
         String title = video.ok ? "Pas de recette dans la légende" : "Récupération impossible";
         String message = video.ok
-                ? "La légende de cette vidéo ne contient pas la recette. Vous pouvez coller le texte (par exemple un commentaire du créateur) ou la remplir à la main. La photo et le lien sont gardés."
-                : "TikTok n'a pas répondu. Vérifiez le Wi-Fi ainsi que la date et l'heure de la tablette. Vous pouvez aussi coller le texte ou remplir à la main : le lien est gardé.\n\n(" + video.error + ")";
+                ? "La légende de cette vidéo ne contient pas la recette. Vous pouvez coller le texte, par exemple un commentaire du créateur, ou remplir la recette à la main. La photo et le lien sont gardés."
+                : "TikTok n'a pas répondu. Vérifiez le Wi-Fi, la date et l'heure de la tablette. Vous pouvez aussi coller le texte ou remplir la recette à la main. Le lien est gardé.\n\nErreur : " + video.error;
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
@@ -957,7 +917,7 @@ public class AddActivity extends Screen {
                 r.ingredients.addAll(p.ingredients);
                 r.steps.clear();
                 r.steps.addAll(p.steps);
-                openEdit(r, p.found ? "" : "Je n'ai pas bien reconnu la recette dans ce texte : vérifiez tout.");
+                openEdit(r, p.found ? "" : "La recette est peut-être mal reconnue dans ce texte. Vérifiez le résultat.");
             }
         });
     }

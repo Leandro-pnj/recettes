@@ -45,7 +45,7 @@ public class BackupActivity extends Screen {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         build("Sauvegarde");
-        content.addView(Ui.text(this, "Le fichier est rangé dans le dossier Téléchargements (Download) de la tablette.",
+        content.addView(Ui.text(this, "Le fichier est enregistré dans le dossier Téléchargements de la tablette.",
                 18, Ui.GREY), Ui.lp(this, Ui.MATCH, Ui.WRAP, 10));
         Button export = Ui.button(this, "Exporter mes recettes", true);
         export.setOnClickListener(new View.OnClickListener() {
@@ -475,43 +475,43 @@ public class BackupActivity extends Screen {
             }
             if (!known) creators.add(creator);
         }
-        String appLine = "Dans l'application : " + all.size() + (all.size() > 1 ? " recettes" : " recette")
-                + "  ·  " + photoCount + (photoCount > 1 ? " photos" : " photo");
+        String appLine = "Dans l'application : " + count(all.size(), "recette", "recettes")
+                + ", " + count(photoCount, "photo", "photos");
         if (favoriteCount > 0) {
-            appLine += "  ·  " + favoriteCount + (favoriteCount > 1 ? " favorites" : " favorite");
+            appLine += ", " + count(favoriteCount, "favorite", "favorites");
         }
         if (noteCount > 0) {
-            appLine += "  ·  " + noteCount + " avec note";
+            appLine += ", " + noteCount + " avec note";
         }
         if (videoCount > 0) {
-            appLine += "  ·  " + videoCount + " avec vidéo";
+            appLine += ", " + videoCount + " avec vidéo";
         }
         if (categoryCount > 0) {
-            appLine += "  ·  " + categoryCount + " classées";
+            appLine += ", " + categoryCount + " classées";
         }
         if (creators.size() > 0) {
-            appLine += "  ·  " + creators.size() + (creators.size() > 1 ? " créateurs" : " créateur");
+            appLine += ", " + count(creators.size(), "créateur", "créateurs");
         }
         if (noStepCount > 0) {
-            appLine += "  ·  " + noStepCount + " sans étape";
+            appLine += ", " + noStepCount + " sans étape";
         }
         if (noIngredientCount > 0) {
-            appLine += "  ·  " + noIngredientCount + " sans ingrédient";
+            appLine += ", " + noIngredientCount + " sans ingrédient";
         }
         if (doneCount > 0) {
-            appLine += "  ·  " + doneCount + (doneCount > 1 ? " terminées" : " terminée");
+            appLine += ", " + count(doneCount, "terminée", "terminées");
         }
         if (checkedCount > 0) {
-            appLine += "  ·  " + checkedCount + " avec ingrédients cochés";
+            appLine += ", " + checkedCount + " avec ingrédients cochés";
         }
         if (inProgressCount > 0) {
-            appLine += "  ·  " + inProgressCount + " en cours";
+            appLine += ", " + inProgressCount + " en cours";
         }
         if (portionsCount > 0) {
-            appLine += "  ·  " + portionsCount + " avec portions";
+            appLine += ", " + portionsCount + " avec portions";
         }
         if (totalMinutes > 0) {
-            appLine += "  ·  Temps total : " + summaryDuration(totalMinutes);
+            appLine += ", temps total " + summaryDuration(totalMinutes);
         }
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
@@ -533,17 +533,17 @@ public class BackupActivity extends Screen {
         }
         SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
         StringBuilder text = new StringBuilder();
-        text.append(files.size()).append(files.size() > 1 ? " sauvegardes dans Téléchargements" : " sauvegarde dans Téléchargements")
-                .append("  ·  ").append(size(total)).append(" au total");
+        text.append(count(files.size(), "sauvegarde dans Téléchargements", "sauvegardes dans Téléchargements"))
+                .append(", ").append(size(total)).append(" au total");
         if (oldCount > 0) {
-            text.append("  ·  dont ").append(oldCount).append(" de plus de 30 jours");
+            text.append(", dont ").append(oldCount).append(" de plus de 30 jours");
         }
         if (old7Count > 0) {
-            text.append("  ·  dont ").append(old7Count).append(" de plus de 7 jours");
+            text.append(", dont ").append(old7Count).append(" de plus de 7 jours");
         }
         text.append("\nDernière : ").append(format.format(new Date(newest)))
-                .append("  ·  ").append(files.get(0).getName())
-                .append(" (").append(size(files.get(0).length())).append(")");
+                .append(", ").append(files.get(0).getName())
+                .append(", ").append(size(files.get(0).length()));
         if (files.size() > 1) {
             text.append("\nPlus ancienne : ").append(new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE)
                     .format(new Date(files.get(files.size() - 1).lastModified())));
@@ -571,6 +571,10 @@ public class BackupActivity extends Screen {
         int hours = minutes / 60;
         int rest = minutes % 60;
         return hours + " h" + (rest > 0 ? " " + rest + " min" : "");
+    }
+
+    private static String count(int n, String one, String many) {
+        return n + " " + (n > 1 ? many : one);
     }
 
     private static File downloads() {
@@ -622,7 +626,8 @@ public class BackupActivity extends Screen {
         try {
             File out = writeBackup(EXPORT_PREFIX);
             List<Recipe> all = Store.all(this);
-            status.setText(all.size() + " recette(s) enregistrée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(all.size(), "recette enregistrée", "recettes enregistrées")
+                    + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -641,7 +646,8 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup("Recettes-favoris-", favorites);
-            status.setText(favorites.size() + " recette(s) favorite(s) exportée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(favorites.size(), "recette favorite exportée", "recettes favorites exportées")
+                    + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -656,8 +662,8 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup("Recettes-sans-photo-", all, false);
-            status.setText(all.size() + " recette(s) exportée(s) sans photo dans :\nTéléchargements / "
-                    + out.getName() + " (" + size(out.length()) + ")");
+            status.setText(count(all.size(), "recette exportée sans photo", "recettes exportées sans photo")
+                    + " dans Téléchargements :\n" + out.getName() + ", " + size(out.length()));
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -676,7 +682,8 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup("Recettes-notes-", noted);
-            status.setText(noted.size() + " recette(s) avec note exportée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(noted.size(), "recette avec note exportée", "recettes avec note exportées")
+                    + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -696,7 +703,8 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup("Recettes-rapides-", quick);
-            status.setText(quick.size() + " recette(s) rapide(s) exportée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(quick.size(), "recette rapide exportée", "recettes rapides exportées")
+                    + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -711,8 +719,14 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup(prefix, chosen);
-            status.setText(chosen.size() + " recette(s) " + description + " exportée(s) dans :\nTéléchargements / "
-                    + out.getName());
+            boolean invariant = description.startsWith("sans ") || description.startsWith("avec ")
+                    || description.startsWith("de ") || description.startsWith("en ");
+            String singular = description;
+            if (!invariant && description.endsWith("s")) {
+                singular = description.substring(0, description.length() - 1);
+            }
+            String phrase = chosen.size() + (chosen.size() > 1 ? " recettes " + description : " recette " + singular);
+            status.setText(phrase + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -749,7 +763,7 @@ public class BackupActivity extends Screen {
             Recipe r = all.get(i);
             if (r.created > limit) chosen.add(r);
         }
-        exportSubset("Recettes-recentes-", "récente(s)", "Aucune recette récente",
+        exportSubset("Recettes-recentes-", "récentes", "Aucune recette récente",
                 "Aucune recette n'a été ajoutée ces 30 derniers jours.", chosen);
     }
 
@@ -760,7 +774,7 @@ public class BackupActivity extends Screen {
             Recipe r = all.get(i);
             if (r.updated > 0) chosen.add(r);
         }
-        exportSubset("Recettes-modifiees-", "modifiée(s)", "Aucune recette modifiée",
+        exportSubset("Recettes-modifiees-", "modifiées", "Aucune recette modifiée",
                 "Aucune recette n'a été modifiée depuis son ajout.", chosen);
     }
 
@@ -861,7 +875,7 @@ public class BackupActivity extends Screen {
             if (!doneStepTexts(r).isEmpty()) chosen.add(r);
         }
         exportSubset("Recettes-en-cours-", "en cours", "Aucune recette en cours",
-                "Aucune recette n'a des étapes faites sans être terminée.", chosen);
+                "Aucune recette n'a de progression en cours.", chosen);
     }
 
     private void exportNeverModified() {
@@ -871,7 +885,7 @@ public class BackupActivity extends Screen {
             Recipe r = all.get(i);
             if (r.updated <= 0) chosen.add(r);
         }
-        exportSubset("Recettes-jamais-modifiees-", "jamais modifiée(s)", "Aucune recette jamais modifiée",
+        exportSubset("Recettes-jamais-modifiees-", "jamais modifiées", "Aucune recette jamais modifiée",
                 "Toutes les recettes ont déjà été modifiées après leur ajout.", chosen);
     }
 
@@ -944,7 +958,7 @@ public class BackupActivity extends Screen {
             Recipe r = all.get(i);
             if (r.category != null && r.category.trim().length() > 0) chosen.add(r);
         }
-        exportSubset("Recettes-classees-", "classée(s)", "Aucune recette classée",
+        exportSubset("Recettes-classees-", "classées", "Aucune recette classée",
                 "Aucune recette n'a de catégorie.", chosen);
     }
 
@@ -980,7 +994,7 @@ public class BackupActivity extends Screen {
         for (int i = 0; i < all.size(); i++) {
             if (allStepsDone(all.get(i))) chosen.add(all.get(i));
         }
-        exportSubset("Recettes-terminees-", "terminée(s)", "Aucune recette terminée",
+        exportSubset("Recettes-terminees-", "terminées", "Aucune recette terminée",
                 "Aucune recette n'a toutes ses étapes faites.", chosen);
     }
 
@@ -1015,7 +1029,7 @@ public class BackupActivity extends Screen {
         SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE);
         for (int i = 0; i < files.size(); i++) {
             File f = files.get(i);
-            labels[i] = format.format(new Date(f.lastModified())) + "  ·  " + size(f.length()) + "  ·  " + f.getName();
+            labels[i] = format.format(new Date(f.lastModified())) + ", " + size(f.length()) + ", " + f.getName();
         }
         return labels;
     }
@@ -1023,7 +1037,7 @@ public class BackupActivity extends Screen {
     private void chooseFile() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Placez un fichier Recettes-sauvegarde....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Placez une sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1047,7 +1061,7 @@ public class BackupActivity extends Screen {
     }
 
     private static String backupSummary(BackupInfo info) {
-        String text = info.recipes + " recette(s) et " + info.photos + " photo(s) trouvée(s)";
+        String text = count(info.recipes, "recette", "recettes") + " et " + count(info.photos, "photo trouvée", "photos trouvées");
         if (info.favorites > 0) {
             text += " dont " + info.favorites + (info.favorites > 1 ? " favorites" : " favorite");
         }
@@ -1068,7 +1082,7 @@ public class BackupActivity extends Screen {
             text.append("- ").append(t).append("\n");
         }
         if (titles.size() > max) {
-            text.append("… et ").append(titles.size() - max).append(" autre(s)");
+            text.append("… et ").append(count(titles.size() - max, "autre", "autres"));
         }
         return text.toString();
     }
@@ -1117,7 +1131,7 @@ public class BackupActivity extends Screen {
                 .setMessage(backupSummary(info) + "."
                         + titlesText(info.titles) + "\n\n"
                         + "« Fusionner » garde vos recettes actuelles et ajoute celles du fichier. "
-                        + "« Remplacer tout » remplace toute votre liste ; une sauvegarde de sécurité sera créée avant.")
+                        + "« Remplacer tout » remplace toute votre liste. Une sauvegarde de sécurité sera créée avant.")
                 .setPositiveButton("Fusionner", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         importFile(file, false);
@@ -1135,7 +1149,7 @@ public class BackupActivity extends Screen {
     private void chooseVerify() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1156,7 +1170,7 @@ public class BackupActivity extends Screen {
             Ui.message(this, "Sauvegarde lisible", backupSummary(info)
                     + ".\n\n" + file.getName()
                     + "\n" + when.format(new Date(file.lastModified()))
-                    + "  ·  " + size(file.length())
+                    + ", " + size(file.length())
                     + titlesText(info.titles));
         } catch (Exception e) {
             Ui.message(this, "Sauvegarde illisible", "Impossible de lire cette sauvegarde : " + e.getMessage());
@@ -1213,8 +1227,9 @@ public class BackupActivity extends Screen {
             List<Recipe> recipes = Store.fromJsonText(json);
             boolean ok = replace ? Store.restore(this, recipes) : Store.merge(this, recipes);
             if (!ok) throw new Exception("enregistrement refusé");
-            status.setText((replace ? "Recettes remplacées : " : "Recettes importées : ")
-                    + recipes.size() + "\nSauvegarde de sécurité : Téléchargements / " + safety.getName());
+            status.setText((replace ? count(recipes.size(), "recette remplacée", "recettes remplacées")
+                    : count(recipes.size(), "recette importée", "recettes importées"))
+                    + "\nSauvegarde de sécurité dans Téléchargements :\n" + safety.getName());
         } catch (Exception e) {
             status.setText("Import impossible : " + e.getMessage());
         }
@@ -1224,7 +1239,7 @@ public class BackupActivity extends Screen {
     private void verifyAll() {
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         int ok = 0;
@@ -1249,10 +1264,10 @@ public class BackupActivity extends Screen {
         }
         String message = ok + (ok > 1 ? " sauvegardes lisibles" : " sauvegarde lisible")
                 + (bad > 0 ? ", " + bad + (bad > 1 ? " illisibles" : " illisible") : "")
-                + ".\n\n" + total + " recette(s) trouvée(s) au total."
-                + "\n" + totalPhotos + " photo(s) trouvée(s) au total.";
+                + ".\n\n" + count(total, "recette trouvée", "recettes trouvées") + " au total."
+                + "\n" + count(totalPhotos, "photo trouvée", "photos trouvées") + " au total.";
         if (totalFavorites > 0) {
-            message += "\n" + totalFavorites + " favorite(s) trouvée(s) au total.";
+            message += "\n" + count(totalFavorites, "favorite trouvée", "favorites trouvées") + " au total.";
         }
         if (totalNotes > 0) {
             message += "\n" + totalNotes + " avec note au total.";
@@ -1266,7 +1281,7 @@ public class BackupActivity extends Screen {
     private void verifyLatest() {
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         File file = files.get(0);
@@ -1276,18 +1291,18 @@ public class BackupActivity extends Screen {
             Ui.message(this, "Dernière sauvegarde lisible", backupSummary(info)
                     + ".\n\n" + file.getName()
                     + "\n" + when.format(new Date(file.lastModified()))
-                    + "  ·  " + size(file.length())
+                    + ", " + size(file.length())
                     + titlesText(info.titles));
         } catch (Exception e) {
             Ui.message(this, "Dernière sauvegarde illisible",
-                    file.getName() + " : impossible de lire cette sauvegarde (" + e.getMessage() + ").");
+                    file.getName() + ". Impossible de lire cette sauvegarde. " + e.getMessage());
         }
     }
 
     private void verifyOldest() {
         ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         File file = files.get(files.size() - 1);
@@ -1297,18 +1312,18 @@ public class BackupActivity extends Screen {
             Ui.message(this, "Plus ancienne sauvegarde lisible", backupSummary(info)
                     + ".\n\n" + file.getName()
                     + "\n" + when.format(new Date(file.lastModified()))
-                    + "  ·  " + size(file.length())
+                    + ", " + size(file.length())
                     + titlesText(info.titles));
         } catch (Exception e) {
             Ui.message(this, "Plus ancienne sauvegarde illisible",
-                    file.getName() + " : impossible de lire cette sauvegarde (" + e.getMessage() + ").");
+                    file.getName() + ". Impossible de lire cette sauvegarde. " + e.getMessage());
         }
     }
 
     private void chooseMissing() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1365,7 +1380,7 @@ public class BackupActivity extends Screen {
                 message.append("- ").append(t).append("\n");
             }
             if (missing.size() > max) {
-                message.append("… et ").append(missing.size() - max).append(" autre(s)");
+                message.append("… et ").append(count(missing.size() - max, "autre", "autres"));
             }
         }
         Ui.message(this, "Recettes absentes de la sauvegarde", message.toString());
@@ -1418,12 +1433,12 @@ public class BackupActivity extends Screen {
         try {
             if (noCategory) {
                 File out = writeBackup("Recettes-sans-categorie-", chosen);
-                status.setText(chosen.size() + " recette(s) sans catégorie exportée(s) dans :\nTéléchargements / "
-                        + out.getName());
+                status.setText(count(chosen.size(), "recette sans catégorie exportée", "recettes sans catégorie exportées")
+                        + " dans Téléchargements :\n" + out.getName());
             } else {
                 File out = writeBackup("Recettes-" + safeName(category) + "-", chosen);
-                status.setText(chosen.size() + " recette(s) de la catégorie « " + category
-                        + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+                status.setText(count(chosen.size(), "recette exportée", "recettes exportées")
+                        + " de la catégorie « " + category + " » dans Téléchargements :\n" + out.getName());
             }
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
@@ -1449,7 +1464,7 @@ public class BackupActivity extends Screen {
     private void chooseDelete() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1481,7 +1496,7 @@ public class BackupActivity extends Screen {
     private void chooseShare() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1516,7 +1531,7 @@ public class BackupActivity extends Screen {
     private void chooseRename() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1568,7 +1583,7 @@ public class BackupActivity extends Screen {
     private void chooseCopy() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1612,12 +1627,12 @@ public class BackupActivity extends Screen {
     private void confirmDeleteAll() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer toutes les sauvegardes ?")
-                .setMessage(files.size() + " fichier(s) Recettes...zip seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression de " + count(files.size(), "fichier", "fichiers") + " de Téléchargements.\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer tout", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1625,7 +1640,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < files.size(); i++) {
                             if (files.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde supprimée", "sauvegardes supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1647,7 +1662,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les vieilles sauvegardes ?")
-                .setMessage(old.size() + " fichier(s) de plus de 30 jours seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression des sauvegardes de plus de 30 jours, " + count(old.size(), "fichier", "fichiers") + ".\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1655,7 +1670,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < old.size(); i++) {
                             if (old.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde supprimée", "sauvegardes supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1677,7 +1692,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les sauvegardes de plus de 7 jours ?")
-                .setMessage(old.size() + " fichier(s) de plus de 7 jours seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression des sauvegardes de plus de 7 jours, " + count(old.size(), "fichier", "fichiers") + ".\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1685,7 +1700,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < old.size(); i++) {
                             if (old.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde supprimée", "sauvegardes supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1696,7 +1711,7 @@ public class BackupActivity extends Screen {
     private void confirmDeleteUnreadable() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         final ArrayList<File> bad = new ArrayList<File>();
@@ -1714,7 +1729,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les sauvegardes illisibles ?")
-                .setMessage(bad.size() + " fichier(s) qui ne peuvent pas être lus seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression des sauvegardes illisibles, " + count(bad.size(), "fichier", "fichiers") + ".\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1722,7 +1737,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < bad.size(); i++) {
                             if (bad.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) illisible(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde illisible supprimée", "sauvegardes illisibles supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1733,7 +1748,7 @@ public class BackupActivity extends Screen {
     private void confirmDeleteEmpty() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         final ArrayList<File> empty = new ArrayList<File>();
@@ -1752,7 +1767,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les sauvegardes sans recette ?")
-                .setMessage(empty.size() + " fichier(s) lisible(s) sans recette seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression des sauvegardes sans recette, " + count(empty.size(), "fichier", "fichiers") + ".\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1760,7 +1775,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < empty.size(); i++) {
                             if (empty.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) vide(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde vide supprimée", "sauvegardes vides supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1782,7 +1797,7 @@ public class BackupActivity extends Screen {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les sauvegardes de plus de 90 jours ?")
-                .setMessage(old.size() + " fichier(s) de plus de 90 jours seront supprimés de Téléchargements.\n\n"
+                .setMessage("Suppression des sauvegardes de plus de 90 jours, " + count(old.size(), "fichier", "fichiers") + ".\n\n"
                         + "Les recettes de l'application ne sont pas modifiées.")
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -1790,7 +1805,7 @@ public class BackupActivity extends Screen {
                         for (int i = 0; i < old.size(); i++) {
                             if (old.get(i).delete()) deleted++;
                         }
-                        status.setText(deleted + " sauvegarde(s) supprimée(s).");
+                        status.setText(count(deleted, "sauvegarde supprimée", "sauvegardes supprimées") + ".");
                         updateSummary();
                     }
                 })
@@ -1801,7 +1816,7 @@ public class BackupActivity extends Screen {
     private void chooseListAll() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1895,7 +1910,7 @@ public class BackupActivity extends Screen {
             message.append("- ").append(t).append("\n");
         }
         if (titles.size() > max) {
-            message.append("… et ").append(titles.size() - max).append(" autre(s)");
+            message.append("… et ").append(count(titles.size() - max, "autre", "autres"));
         }
     }
 
@@ -1934,10 +1949,10 @@ public class BackupActivity extends Screen {
         }
         StringBuilder message = new StringBuilder();
         message.append("Première : ").append(firstFile.getName())
-                .append(" (").append(first.recipes).append(" recette(s))\n");
+                .append(", ").append(count(first.recipes, "recette", "recettes")).append("\n");
         message.append("Deuxième : ").append(secondFile.getName())
-                .append(" (").append(second.recipes).append(" recette(s))\n\n");
-        message.append(common).append(common > 1 ? " recettes communes." : " recette commune.").append("\n");
+                .append(", ").append(count(second.recipes, "recette", "recettes")).append("\n\n");
+        message.append(count(common, "recette commune", "recettes communes")).append(".\n");
         message.append("Seulement dans la première : ").append(onlyFirst.size()).append(".\n");
         message.append("Seulement dans la deuxième : ").append(onlySecond.size()).append(".");
         appendTitlePreview(message, "Dans la première seulement", onlyFirst);
@@ -1948,7 +1963,7 @@ public class BackupActivity extends Screen {
     private void exportInventory() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         try {
@@ -1971,12 +1986,12 @@ public class BackupActivity extends Screen {
                 } catch (Exception e) {
                     // fichier illisible
                 }
-                text.append(when.format(new Date(f.lastModified()))).append("  ·  ")
-                        .append(size(f.length())).append("  ·  ").append(count)
+                text.append(when.format(new Date(f.lastModified()))).append(", ")
+                        .append(size(f.length())).append(", ").append(count)
                         .append("\n").append(f.getName()).append("\n\n");
             }
-            text.append(files.size()).append(files.size() > 1 ? " sauvegardes" : " sauvegarde")
-                    .append("  ·  ").append(size(total)).append(" au total\n");
+            text.append(count(files.size(), "sauvegarde", "sauvegardes"))
+                    .append(", ").append(size(total)).append(" au total\n");
             FileOutputStream stream = new FileOutputStream(out);
             try {
                 stream.write(text.toString().getBytes("UTF-8"));
@@ -1984,7 +1999,7 @@ public class BackupActivity extends Screen {
                 stream.close();
             }
             MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
-            status.setText("Inventaire enregistré dans :\nTéléchargements / " + out.getName());
+            status.setText("Inventaire enregistré dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Inventaire impossible : " + e.getMessage());
         }
@@ -1994,7 +2009,7 @@ public class BackupActivity extends Screen {
     private void chooseCompare() {
         final ArrayList<File> files = backups();
         if (files.isEmpty()) {
-            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucun fichier Recettes....zip dans le dossier Download.");
+            Ui.message(this, "Aucune sauvegarde", "Il n'y a aucune sauvegarde dans le dossier Téléchargements.");
             return;
         }
         new AlertDialog.Builder(this)
@@ -2038,11 +2053,11 @@ public class BackupActivity extends Screen {
         StringBuilder message = new StringBuilder();
         message.append("Sauvegarde : ").append(file.getName())
                 .append("\n").append(when.format(new Date(file.lastModified())))
-                .append("  ·  ").append(size(file.length()))
+                .append(", ").append(size(file.length()))
                 .append("\n\n")
-                .append(info.recipes).append(" recette(s) dans la sauvegarde.\n")
+                .append(count(info.recipes, "recette dans la sauvegarde", "recettes dans la sauvegarde")).append(".\n")
                 .append(existing).append(" déjà dans l'application.\n")
-                .append(fresh).append(" nouvelle(s).");
+                .append(count(fresh, "nouvelle recette", "nouvelles recettes")).append(".");
         if (info.favorites > 0) {
             message.append("\nDont ").append(info.favorites).append(info.favorites > 1 ? " favorites." : " favorite.");
         }
@@ -2058,7 +2073,7 @@ public class BackupActivity extends Screen {
                 message.append("- ").append(t).append("\n");
             }
             if (newTitles.size() > max) {
-                message.append("… et ").append(newTitles.size() - max).append(" autre(s)");
+                message.append("… et ").append(count(newTitles.size() - max, "autre", "autres"));
             }
         }
         Ui.message(this, "Comparaison de la sauvegarde", message.toString());
@@ -2109,8 +2124,8 @@ public class BackupActivity extends Screen {
         }
         try {
             File out = writeBackup("Recettes-" + safeName(creator) + "-", chosen);
-            status.setText(chosen.size() + " recette(s) du créateur « " + creator
-                    + " » exportée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(chosen.size(), "recette exportée", "recettes exportées")
+                    + " du créateur « " + creator + " » dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export impossible : " + e.getMessage());
         }
@@ -2208,7 +2223,8 @@ public class BackupActivity extends Screen {
                 stream.close();
             }
             MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
-            status.setText(all.size() + " recette(s) exportée(s) dans :\nTéléchargements / " + out.getName());
+            status.setText(count(all.size(), "recette exportée", "recettes exportées")
+                    + " dans Téléchargements :\n" + out.getName());
         } catch (Exception e) {
             status.setText("Export texte impossible : " + e.getMessage());
         }

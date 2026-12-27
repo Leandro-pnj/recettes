@@ -107,7 +107,7 @@ public class RecipeSettingsActivity extends Screen {
         }
         int stepCount = recipe.steps.size();
         content.addView(Ui.text(this, ingredientCount + (ingredientCount > 1 ? " ingrédients" : " ingrédient")
-                + "  ·  " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
+                + ", " + stepCount + (stepCount > 1 ? " étapes" : " étape"), 16, Ui.GREY),
                 Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         if (stepCount > 0) {
             int doneCount = settingsDoneStepsCount();
@@ -606,7 +606,7 @@ public class RecipeSettingsActivity extends Screen {
         content.addView(shareLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 8));
 
         direct = new Switch(this);
-        direct.setText("Directement ouvrir dans TikTok");
+        direct.setText("Ouvrir directement dans TikTok");
         direct.setTextSize(19);
         direct.setTextColor(Ui.INK);
         direct.setChecked(recipe.openDirect && recipe.link.length() > 0);
@@ -673,15 +673,15 @@ public class RecipeSettingsActivity extends Screen {
             summary.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
         }
         if (r.prepMinutes > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
+            if (summary.length() > 0) summary.append(", ");
             summary.append("Préparation : ").append(r.prepMinutes).append(" min");
         }
         if (r.cookMinutes > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
+            if (summary.length() > 0) summary.append(", ");
             summary.append("Cuisson : ").append(r.cookMinutes).append(" min");
         }
         if (r.category != null && r.category.length() > 0) {
-            if (summary.length() > 0) summary.append("  ·  ");
+            if (summary.length() > 0) summary.append(", ");
             summary.append("Catégorie : ").append(r.category);
         }
         return summary.toString();
@@ -910,7 +910,7 @@ public class RecipeSettingsActivity extends Screen {
         int remaining = total - checked;
         Ui.message(this, "Ingrédients cochés", checked
                 + (checked > 1 ? " ingrédients cochés sur " : " ingrédient coché sur ") + total
-                + "  ·  " + remaining + (remaining > 1 ? " restants" : " restant"));
+                + ", " + remaining + (remaining > 1 ? " restants" : " restant"));
     }
 
     private void showIngredientSectionsCount() {
@@ -1077,10 +1077,10 @@ public class RecipeSettingsActivity extends Screen {
 
     private void changeTimes(final TextView summaryView) {
         LinearLayout box = Ui.column(this);
-        final EditText prep = Ui.field(this, "Préparation (min)", false);
+        final EditText prep = Ui.field(this, "Préparation en minutes", false);
         prep.setInputType(InputType.TYPE_CLASS_NUMBER);
         prep.setText(recipe.prepMinutes > 0 ? String.valueOf(recipe.prepMinutes) : "");
-        final EditText cook = Ui.field(this, "Cuisson (min)", false);
+        final EditText cook = Ui.field(this, "Cuisson en minutes", false);
         cook.setInputType(InputType.TYPE_CLASS_NUMBER);
         cook.setText(recipe.cookMinutes > 0 ? String.valueOf(recipe.cookMinutes) : "");
         box.addView(prep, Ui.lp(this, Ui.MATCH, Ui.WRAP, 0));
@@ -1114,7 +1114,7 @@ public class RecipeSettingsActivity extends Screen {
 
     private void changeNote(final TextView noteTitle, final TextView noteView, final TextView noteWords,
                             final TextView copyNote, final TextView shareNote, final TextView eraseNote) {
-        final EditText field = Ui.field(this, "Note (facultatif)", true);
+        final EditText field = Ui.field(this, "Note facultative", true);
         field.setText(recipe.note == null ? "" : recipe.note);
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Modifier la note")
@@ -1483,8 +1483,8 @@ public class RecipeSettingsActivity extends Screen {
         if (o.outWidth > 0 && o.outHeight > 0) dims = o.outWidth + " × " + o.outHeight + " pixels";
         String date = new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date(f.lastModified()));
         StringBuilder sb = new StringBuilder("Photo : ").append(photoSize(f.length()));
-        if (dims.length() > 0) sb.append("  ·  ").append(dims);
-        sb.append("  ·  ").append(date);
+        if (dims.length() > 0) sb.append(", ").append(dims);
+        sb.append(", ").append(date);
         return sb.toString();
     }
 
