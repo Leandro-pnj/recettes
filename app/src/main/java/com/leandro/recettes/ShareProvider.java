@@ -48,7 +48,7 @@ public class ShareProvider extends ContentProvider {
                 return null;
             }
         }
-        return uriFor(dest);
+        return uriFor(c, dest);
     }
 
     static Uri uriFor(Context c, File file) {
