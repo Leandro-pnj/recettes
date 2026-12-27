@@ -1042,6 +1042,68 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                 + (lines > 1 ? " lignes." : " ligne."));
     }
 
+    private String detailsLine(Recipe r) {
+        StringBuilder details = new StringBuilder();
+        if (r.servings > 0) {
+            details.append("Pour ").append(r.servings).append(r.servings > 1 ? " personnes" : " personne");
+        }
+        if (r.prepMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Préparation : ").append(r.prepMinutes).append(" min");
+        }
+        if (r.cookMinutes > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Cuisson : ").append(r.cookMinutes).append(" min");
+        }
+        if (r.category != null && r.category.length() > 0) {
+            if (details.length() > 0) details.append("  ·  ");
+            details.append("Catégorie : ").append(r.category);
+        }
+        return details.toString();
+    }
+
+    private void viewDetailsFromGrid(Recipe r) {
+        String details = detailsLine(r);
+        if (details.length() == 0) {
+            Ui.message(this, "Aucun détail", "Cette recette n'a aucun détail renseigné.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Détails")
+                .setMessage(details)
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
+    private void copyDetailsFromGrid(Recipe r) {
+        String details = detailsLine(r);
+        if (details.length() == 0) {
+            Ui.message(this, "Aucun détail", "Cette recette n'a aucun détail renseigné.");
+            return;
+        }
+        Ui.copy(this, details);
+        Toast.makeText(this, "Détails copiés", Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareDetailsFromGrid(Recipe r) {
+        String details = detailsLine(r);
+        if (details.length() == 0) {
+            Ui.message(this, "Aucun détail", "Cette recette n'a aucun détail renseigné.");
+            return;
+        }
+        shareText(r.title + "\n\n" + details, "Partager les détails");
+    }
+
+    private void countTitleCharactersFromGrid(Recipe r) {
+        String title = r.title == null ? "" : r.title.trim();
+        if (title.length() == 0) {
+            Ui.message(this, "Titre", "Cette recette n'a pas de titre.");
+            return;
+        }
+        Ui.message(this, "Caractères du titre", "Le titre contient " + title.length()
+                + (title.length() > 1 ? " caractères." : " caractère."));
+    }
+
     private String shoppingListText(Recipe r) {
         ArrayList<String> checkedList = checkedTexts(r);
         StringBuilder text = new StringBuilder();
@@ -1750,6 +1812,7 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         choices.add("Modifier la note");
         if (r.note != null && r.note.trim().length() > 0) choices.add("Effacer la note");
         choices.add("Copier le titre");
+        choices.add("Compter les caractères du titre");
         choices.add("Copier le créateur");
         choices.add("Copier le lien de la vidéo");
         choices.add("Copier la catégorie");
@@ -1758,6 +1821,9 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         if (r.creator != null && r.creator.length() > 0) choices.add("Effacer le créateur");
         choices.add("Copier la recette");
         choices.add("Copier le résumé");
+        choices.add("Voir les détails");
+        choices.add("Copier les détails");
+        choices.add("Partager les détails");
         if (r.photo != null && r.photo.length() > 0) choices.add("Retirer la photo");
         choices.add("Dupliquer");
         choices.add("Renommer");
@@ -1860,6 +1926,8 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                         } else if (choice.equals("Copier le titre")) {
                             Ui.copy(MainActivity.this, r.title);
                             Toast.makeText(MainActivity.this, "Titre copié", Toast.LENGTH_SHORT).show();
+                        } else if (choice.equals("Compter les caractères du titre")) {
+                            countTitleCharactersFromGrid(r);
                         } else if (choice.equals("Copier le créateur")) {
                             copyCreator(r);
                         } else if (choice.equals("Copier le lien de la vidéo")) {
@@ -1881,6 +1949,12 @@ public class MainActivity extends Activity implements RecipeView.Listener {
                             copyFullRecipe(r);
                         } else if (choice.equals("Copier le résumé")) {
                             copySummary(r);
+                        } else if (choice.equals("Voir les détails")) {
+                            viewDetailsFromGrid(r);
+                        } else if (choice.equals("Copier les détails")) {
+                            copyDetailsFromGrid(r);
+                        } else if (choice.equals("Partager les détails")) {
+                            shareDetailsFromGrid(r);
                         } else if (choice.equals("Retirer la photo")) {
                             removePhoto(r);
                         } else if (choice.equals("Dupliquer")) {

@@ -201,6 +201,14 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyTitle, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView countTitleLink = Ui.link(this, "Compter les caractères du titre");
+        countTitleLink.setTextColor(Ui.GREY);
+        countTitleLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showTitleCount();
+            }
+        });
+        content.addView(countTitleLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copyIngredientsLink = Ui.link(this, "Copier les ingrédients");
         copyIngredientsLink.setTextColor(Ui.GREY);
         copyIngredientsLink.setOnClickListener(new View.OnClickListener() {
@@ -410,6 +418,20 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(copyDetailsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView shareDetailsLink = Ui.link(this, "Partager les détails");
+        shareDetailsLink.setTextColor(Ui.GREY);
+        shareDetailsLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String value = summaryText(recipe);
+                if (value.length() == 0) {
+                    Ui.message(RecipeSettingsActivity.this, "Aucun détail",
+                            "Cette recette n'a ni portions, ni temps, ni catégorie.");
+                } else {
+                    shareText(recipe.title + "\n\n" + value, "Partager les détails");
+                }
+            }
+        });
+        content.addView(shareDetailsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         TextView copySummaryLink = Ui.link(this, "Copier le résumé");
         copySummaryLink.setTextColor(Ui.GREY);
         copySummaryLink.setOnClickListener(new View.OnClickListener() {
@@ -1185,6 +1207,18 @@ public class RecipeSettingsActivity extends Screen {
         int chars = note.length();
         int words = note.trim().split("\\s+").length;
         Ui.message(this, "Caractères de la note", "La note comporte " + chars
+                + (chars > 1 ? " caractères" : " caractère") + " et " + words + (words > 1 ? " mots." : " mot."));
+    }
+
+    private void showTitleCount() {
+        String title = recipe.title == null ? "" : recipe.title.trim();
+        if (title.length() == 0) {
+            Ui.message(this, "Titre vide", "Cette recette n'a pas de titre.");
+            return;
+        }
+        int chars = title.length();
+        int words = countWords(title);
+        Ui.message(this, "Caractères du titre", "Le titre comporte " + chars
                 + (chars > 1 ? " caractères" : " caractère") + " et " + words + (words > 1 ? " mots." : " mot."));
     }
 
