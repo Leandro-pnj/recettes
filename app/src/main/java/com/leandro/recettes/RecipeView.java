@@ -2164,6 +2164,52 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(shareRemainingStep);
+                TextView copyCheckedStep = Ui.link(c, "Copier les ingrédients cochés");
+                copyCheckedStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        if (recipe.ingredients.isEmpty()) {
+                            Toast.makeText(c, "Aucun ingrédient", Toast.LENGTH_SHORT).show();
+                        } else {
+                            String text = checkedIngredientsText();
+                            if (text.length() == 0) {
+                                Toast.makeText(c, "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+                            } else {
+                                Ui.copy(c, text);
+                                Toast.makeText(c, "Ingrédients cochés copiés", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    }
+                });
+                content.addView(copyCheckedStep);
+                TextView shareCheckedStep = Ui.link(c, "Partager les ingrédients cochés");
+                shareCheckedStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        if (recipe.ingredients.isEmpty()) {
+                            Toast.makeText(c, "Aucun ingrédient", Toast.LENGTH_SHORT).show();
+                        } else {
+                            String text = checkedIngredientsText();
+                            if (text.length() == 0) {
+                                Toast.makeText(c, "Aucun ingrédient coché", Toast.LENGTH_SHORT).show();
+                            } else {
+                                shareText(recipe.title + "\n\n" + text, "Partager les ingrédients cochés");
+                            }
+                        }
+                    }
+                });
+                content.addView(shareCheckedStep);
+                TextView copyDetailsStep = Ui.link(c, "Copier les détails");
+                copyDetailsStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        String details = detailsLine();
+                        if (details.length() == 0) {
+                            Toast.makeText(c, "Aucun détail", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Ui.copy(c, details);
+                            Toast.makeText(c, "Détails copiés", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+                content.addView(copyDetailsStep);
                 if (page < total) {
                     TextView lastStep = Ui.link(c, "Dernière étape");
                     lastStep.setOnClickListener(new OnClickListener() {

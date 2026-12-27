@@ -512,6 +512,22 @@ public class RecipeSettingsActivity extends Screen {
             }
         });
         content.addView(editNote, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView noteCharsCountLink = Ui.link(this, "Compter les caractères de la note");
+        noteCharsCountLink.setTextColor(Ui.GREY);
+        noteCharsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showNoteCharsCount();
+            }
+        });
+        content.addView(noteCharsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
+        TextView noteLinesCountLink = Ui.link(this, "Compter les lignes de la note");
+        noteLinesCountLink.setTextColor(Ui.GREY);
+        noteLinesCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showNoteLinesCount();
+            }
+        });
+        content.addView(noteLinesCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 2));
         updateNoteViews(recipe.note, noteTitle, noteView, noteWords, copyNoteLink, shareNoteLink, eraseNoteLink);
 
         content.addView(Ui.text(this, "Lien TikTok", 17, Ui.INK), Ui.lp(this, Ui.MATCH, Ui.WRAP, 28));
@@ -1158,6 +1174,34 @@ public class RecipeSettingsActivity extends Screen {
                 })
                 .setNegativeButton("Annuler", null)
                 .show();
+    }
+
+    private void showNoteCharsCount() {
+        String note = recipe.note == null ? "" : recipe.note;
+        if (note.trim().length() == 0) {
+            Ui.message(this, "Note vide", "Cette recette n'a pas de note.");
+            return;
+        }
+        int chars = note.length();
+        int words = note.trim().split("\\s+").length;
+        Ui.message(this, "Caractères de la note", "La note comporte " + chars
+                + (chars > 1 ? " caractères" : " caractère") + " et " + words + (words > 1 ? " mots." : " mot."));
+    }
+
+    private void showNoteLinesCount() {
+        String note = recipe.note == null ? "" : recipe.note;
+        if (note.trim().length() == 0) {
+            Ui.message(this, "Note vide", "Cette recette n'a pas de note.");
+            return;
+        }
+        String[] lines = note.split("\\r?\\n");
+        int nonEmpty = 0;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].trim().length() > 0) nonEmpty++;
+        }
+        Ui.message(this, "Lignes de la note", "La note comporte " + lines.length
+                + (lines.length > 1 ? " lignes" : " ligne") + ", dont " + nonEmpty
+                + (nonEmpty > 1 ? " non vides." : " non vide."));
     }
 
     private void shareText(String text, String chooser) {
