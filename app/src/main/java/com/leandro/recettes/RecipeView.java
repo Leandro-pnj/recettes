@@ -2131,6 +2131,39 @@ final class RecipeView extends LinearLayout {
                     }
                 });
                 content.addView(shareIngredientsStep);
+                TextView copyRemainingStep = Ui.link(c, "Copier les ingrédients restants");
+                copyRemainingStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        if (recipe.ingredients.isEmpty()) {
+                            Toast.makeText(c, "Aucun ingrédient", Toast.LENGTH_SHORT).show();
+                        } else {
+                            String text = remainingIngredientsText();
+                            if (text.length() == 0) {
+                                Toast.makeText(c, "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+                            } else {
+                                Ui.copy(c, text);
+                                Toast.makeText(c, "Ingrédients restants copiés", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    }
+                });
+                content.addView(copyRemainingStep);
+                TextView shareRemainingStep = Ui.link(c, "Partager les ingrédients restants");
+                shareRemainingStep.setOnClickListener(new OnClickListener() {
+                    public void onClick(View v) {
+                        if (recipe.ingredients.isEmpty()) {
+                            Toast.makeText(c, "Aucun ingrédient", Toast.LENGTH_SHORT).show();
+                        } else {
+                            String text = remainingIngredientsText();
+                            if (text.length() == 0) {
+                                Toast.makeText(c, "Tous les ingrédients sont cochés", Toast.LENGTH_SHORT).show();
+                            } else {
+                                shareText(recipe.title + "\n\n" + text, "Partager les ingrédients restants");
+                            }
+                        }
+                    }
+                });
+                content.addView(shareRemainingStep);
                 if (page < total) {
                     TextView lastStep = Ui.link(c, "Dernière étape");
                     lastStep.setOnClickListener(new OnClickListener() {

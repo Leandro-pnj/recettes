@@ -495,6 +495,13 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(noQuantityLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView noQuantityCountLink = Ui.link(this, "Compter les ingrédients sans quantité");
+        noQuantityCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientsWithoutQuantity();
+            }
+        });
+        content.addView(noQuantityCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
         TextView lowercaseIngredientsLink = Ui.link(this, "Ingrédients qui commencent par une minuscule");
         lowercaseIngredientsLink.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -537,6 +544,20 @@ public class EditActivity extends Screen {
             }
         });
         content.addView(sectionsLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView sectionsCountLink = Ui.link(this, "Compter les sections d'ingrédients");
+        sectionsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countIngredientSections();
+            }
+        });
+        content.addView(sectionsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
+        TextView editableRowsCountLink = Ui.link(this, "Compter les lignes modifiables");
+        editableRowsCountLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                countEditableRows();
+            }
+        });
+        content.addView(editableRowsCountLink, Ui.lp(this, Ui.MATCH, Ui.WRAP, 4));
 
         heading("Étapes");
         steps = Ui.column(this);
@@ -2930,6 +2951,69 @@ public class EditActivity extends Screen {
         }
         Ui.message(this, "Étapes avec une durée", withDuration + (withDuration > 1 ? " étapes contiennent une durée sur "
                 : " étape contient une durée sur ") + total + (total > 1 ? " étapes." : " étape."));
+    }
+
+    private void countIngredientsWithoutQuantity() {
+        if (ingredients == null) return;
+        int total = 0;
+        int missing = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            String s = ((EditText) ((LinearLayout) ingredients.getChildAt(i)).getChildAt(0))
+                    .getText().toString().trim();
+            if (s.length() == 0 || s.endsWith(":")) continue;
+            total++;
+            char ch = s.charAt(0);
+            if (ch >= '0' && ch <= '9') continue;
+            missing++;
+        }
+        if (total == 0) {
+            Ui.message(this, "Aucun ingrédient", "Cette recette n'a aucun ingrédient.");
+            return;
+        }
+        if (missing == 0) {
+            Ui.message(this, "Ingrédients sans quantité",
+                    "Tous les ingrédients ont une quantité sur " + total + (total > 1 ? " ingrédients." : " ingrédient."));
+            return;
+        }
+        Ui.message(this, "Ingrédients sans quantité", missing + (missing > 1 ? " ingrédients sans quantité sur "
+                : " ingrédient sans quantité sur ") + total + (total > 1 ? " ingrédients." : " ingrédient."));
+    }
+
+    private void countIngredientSections() {
+        if (ingredients == null) return;
+        int total = 0;
+        for (int i = 0; i < ingredients.getChildCount(); i++) {
+            if (rowText(ingredients.getChildAt(i)).trim().length() > 0) total++;
+        }
+        int sections = countSections(ingredients);
+        if (sections == 0) {
+            Ui.message(this, "Sections d'ingrédients", "Aucune section d'ingrédients dans cette recette.");
+            return;
+        }
+        Ui.message(this, "Sections d'ingrédients", sections + (sections > 1 ? " sections d'ingrédients sur "
+                : " section d'ingrédients sur ") + total + (total > 1 ? " lignes d'ingrédients." : " ligne d'ingrédients."));
+    }
+
+    private void countEditableRows() {
+        if (ingredients == null || steps == null) return;
+        int ing = ingredients.getChildCount();
+        int st = steps.getChildCount();
+        int total = ing + st;
+        if (total == 0) {
+            Ui.message(this, "Lignes modifiables", "Aucune ligne modifiable dans cette recette.");
+            return;
+        }
+        int filled = 0;
+        for (int i = 0; i < ing; i++) {
+            if (rowText(ingredients.getChildAt(i)).trim().length() > 0) filled++;
+        }
+        for (int i = 0; i < st; i++) {
+            if (rowText(steps.getChildAt(i)).trim().length() > 0) filled++;
+        }
+        Ui.message(this, "Lignes modifiables", total + (total > 1 ? " lignes modifiables" : " ligne modifiable")
+                + " dont " + filled + (filled > 1 ? " remplies" : " remplie")
+                + " (" + ing + (ing > 1 ? " ingrédients" : " ingrédient") + " et "
+                + st + (st > 1 ? " étapes" : " étape") + ").");
     }
 
     private void frenchDecimals() {
