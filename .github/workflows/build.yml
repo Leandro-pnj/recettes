@@ -96,7 +96,15 @@ jobs:
           git push
 
       - name: Compiler l'APK
-        run: gradle --no-daemon --stacktrace assembleRelease
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease > build.log 2>&1 || {
+            echo "=== ERREURS ==="
+            grep -n -E "error:|What went wrong|Execution failed|FAILED|error" build.log | head -100
+            echo "=== FIN DU JOURNAL ==="
+            tail -n 40 build.log
+            exit 1
+          }
 
       - name: Renommer l'APK
         run: |
