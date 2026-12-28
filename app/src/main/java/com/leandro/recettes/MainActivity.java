@@ -1589,104 +1589,16 @@ public class MainActivity extends Activity implements RecipeView.Listener {
         TikTok.open(this, link);
     }
 
-    private RectF rect(View v) {
-        int[] a = new int[2];
-        int[] b = new int[2];
-        v.getLocationInWindow(a);
-        root.getLocationInWindow(b);
-        float x = a[0] - b[0];
-        float y = a[1] - b[1];
-        return new RectF(x, y, x + v.getWidth(), y + v.getHeight());
-    }
-
-    private float px(float sp) {
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics());
-    }
-
     private void openRecipe(final Tile tile, final Recipe r) {
-        animating = true;
-        rememberOpened(r);
-        if (keepScreenOn()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        final RecipeView view = new RecipeView(this, r, landscape(), this);
-        view.setVisibility(View.INVISIBLE);
-        detail = view;
-        root.addView(view, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        view.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            public boolean onPreDraw() {
-                view.getViewTreeObserver().removeOnPreDrawListener(this);
-                final ZoomView zoom = new ZoomView(MainActivity.this, view.photo.bitmap, r.title,
-                        rect(tile.photo), rect(view.photo), rect(tile.title), rect(view.title),
-                        view.photo.radius, px(TILE_SP), px(RecipeView.TITLE_SP));
-                zoom.setProgress(0);
-                root.addView(zoom, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-                tile.setAlpha(0f);
-                animate(zoom, 0f, 1f, new Runnable() {
-                    public void run() {
-                        view.setVisibility(View.VISIBLE);
-                        root.removeView(zoom);
-                        tile.setAlpha(1f);
-                        animating = false;
-                    }
-                });
-                return false; // on dessine seulement quand l'animation est en place
-            }
-        });
+        openPlain(r);
     }
 
     public void onClose() {
-        if (animating || detail == null) return;
+        if (detail == null) return;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        final RecipeView view = detail;
-        Tile tile = null;
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View child = grid.getChildAt(i);
-            if (child instanceof Tile && view.recipe.id.equals(((Tile) child).id)) tile = (Tile) child;
-        }
-        animating = true;
-        if (tile == null) {
-            view.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
-                public void run() {
-                    root.removeView(view);
-                    detail = null;
-                    animating = false;
-                }
-            }).start();
-            return;
-        }
-        final Tile target = tile;
-        final ZoomView zoom = new ZoomView(this, view.photo.bitmap, view.recipe.title,
-                rect(target.photo), rect(view.photo), rect(target.title), rect(view.title),
-                view.photo.radius, px(TILE_SP), px(RecipeView.TITLE_SP));
-        zoom.setProgress(1);
-        target.setAlpha(0f);
-        root.addView(zoom, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        root.removeView(view);
+        root.removeView(detail);
         detail = null;
-        animate(zoom, 1f, 0f, new Runnable() {
-            public void run() {
-                root.removeView(zoom);
-                target.setAlpha(1f);
-                animating = false;
-            }
-        });
-    }
-
-    private void animate(final ZoomView zoom, float from, float to, final Runnable end) {
-        ValueAnimator a = ValueAnimator.ofFloat(from, to);
-        a.setDuration(260);
-        a.setInterpolator(new DecelerateInterpolator());
-        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-            public void onAnimationUpdate(ValueAnimator v) {
-                zoom.setProgress((Float) v.getAnimatedValue());
-            }
-        });
-        a.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                end.run();
-            }
-        });
-        a.start();
+        animating = false;
     }
 
     private void menu(final Recipe r) {
