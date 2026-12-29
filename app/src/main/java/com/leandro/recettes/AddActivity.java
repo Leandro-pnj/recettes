@@ -735,7 +735,8 @@ public class AddActivity extends Screen {
                         + "Champs de la recette : dans l'écran de modification, « Créateur » indique l'auteur de la recette et le @ du début est retiré. « Portions » indique le nombre de personnes. « Préparation » et « Cuisson » se notent en minutes. « Catégorie » classe la recette et « Note » garde une astuce ou un souvenir. Tous ces champs sont facultatifs.\n\n"
                         + "Accueil : le champ de recherche filtre les recettes sur le titre, le créateur, les ingrédients, les étapes, la note et la catégorie. « Trier » choisit l'ordre de la liste. « Filtres » ouvre les filtres, la recette du jour, une recette au hasard et le partage de la liste. Un appui long sur une recette ouvre ses options.\n\n"
                         + "Affichage : dans cet écran, « Taille du texte des recettes » règle la taille des ingrédients et des étapes. « Garder l'écran allumé » empêche la tablette de s'éteindre pendant une recette. « Réinitialiser les réglages d'affichage » remet ces deux réglages à leur valeur de départ.\n\n"
-                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP enregistré dans Téléchargements. Il permet aussi de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.")
+                        + "Sauvegarde : l'écran « Sauvegarde de mes recettes » exporte vos recettes dans un fichier ZIP enregistré dans Téléchargements. Il permet aussi de vérifier une sauvegarde avant de l'importer et de supprimer les anciennes sauvegardes.\n\n"
+                        + "Les illustrations des étapes viennent des icônes libres Tabler Icons, Phosphor Icons, Material Symbols et Game Icons.")
                 .setPositiveButton("Fermer", null)
                 .show();
     }
